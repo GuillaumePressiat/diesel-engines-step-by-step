@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Moteur thermique, pas à pas</title>
+<meta name="description" content="Petit site pédagogique sur le fonctionnement d'un moteur thermique à pistons, de l'air et du gazole jusqu'aux roues, avec des maquettes 3D inspirées des diesels BMW B47 et B57. Français, anglais, allemand.">
+<link rel="stylesheet" href="fonts/fonts.css">
+<style>
+/* Plan : Une coupe de cylindre animée en ouverture, puis les chapitres dans l'ordre du trajet de l'énergie, repère à gauche, texte et schéma à droite. */
+:root{--bg:#e9edf1;--panel:#f7f9fb;--ink:#17212b;--muted:#5b6875;--line:#cdd5dd;--accent:#0066B1;--fire:#b9480f;--air:#2f7fc1;--exh:#7b858f;--fuel:#9a7216;--chip:#dfe5eb;
+ --display:"Barlow Condensed","Arial Narrow",sans-serif;--body:"IBM Plex Sans",system-ui,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#10151a;--panel:#171d24;--ink:#e6ebf0;--muted:#94a1ae;--line:#2b3540;--accent:#4a9fdd;--fire:#f08a4b;--air:#6fb3ea;--exh:#8c97a3;--fuel:#d9a441;--chip:#232c36}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#10151a;--panel:#171d24;--ink:#e6ebf0;--muted:#94a1ae;--line:#2b3540;--accent:#4a9fdd;--fire:#f08a4b;--air:#6fb3ea;--exh:#8c97a3;--fuel:#d9a441;--chip:#232c36}
+html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.6 var(--body)}
+h1,h2,h3{font-family:var(--display);font-weight:600;margin:0;text-wrap:balance;letter-spacing:.01em;line-height:1.08;overflow-wrap:break-word}
+p{margin:0 0 12px;max-width:66ch}
+a{color:var(--accent)}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wrap{max-width:1040px;margin:0 auto;padding:0 20px}
+figure{margin:18px 0 6px;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:16px;overflow-x:auto}
+figure svg{display:block;width:100%;height:auto;min-width:520px}
+figcaption{color:var(--muted);font-size:13px;margin-top:10px;max-width:70ch}
+svg text{font-family:var(--body);font-size:12px;fill:currentColor}
+.air{stroke:var(--air)}.exh{stroke:var(--exh)}.fire{stroke:var(--fire)}.fuel{stroke:var(--fuel)}
+.m-air{fill:var(--air)}.m-exh{fill:var(--exh)}.m-fuel{fill:var(--fuel)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+
+<style>
+#top{padding:34px 20px 26px}
+#top .grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,400px);gap:34px;align-items:center}
+.toprow{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px}
+.eyebrow{font:500 15px/1.15 var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.lang{display:flex;flex:0 0 auto;border:1px solid var(--line);border-radius:999px;overflow:hidden;background:var(--panel)}
+.lang button{background:transparent;border:0;margin:0;padding:6px 10px;font:600 14px/1 var(--display);letter-spacing:.06em;color:var(--muted);cursor:pointer;touch-action:manipulation}
+.lang button[aria-pressed=true]{background:var(--accent);color:var(--panel)}
+.lang button:focus-visible{outline-offset:-3px}
+@media (pointer:coarse){.lang button{padding:10px 13px}}
+#top h1{font-size:clamp(40px,7vw,74px);text-transform:uppercase;letter-spacing:.005em}
+#top h1 em{font-style:normal;color:var(--accent)}
+:lang(de) #top h1{font-size:clamp(36px,6vw,62px)}
+#top .lede{font-size:18px;margin:18px 0 20px;max-width:52ch}
+.links{display:flex;flex-wrap:wrap;gap:10px}
+.links a{display:inline-block;background:var(--accent);color:var(--panel);text-decoration:none;font-weight:500;padding:9px 16px;border-radius:6px}
+.links a.ghost{background:transparent;color:var(--accent);border:1px solid var(--accent)}
+#demo{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px 14px 12px}
+#demo svg{display:block;width:100%;height:auto;max-height:54vh}
+#stroke{font:600 24px/1.1 var(--display);margin:6px 0 2px}
+#strokeTxt{color:var(--muted);font-size:14px;min-height:4.8em;margin:0}
+#steps{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:10px 0 8px;padding:0;list-style:none}
+#steps li{font-size:11px;text-align:center;padding:4px 2px;border-radius:4px;background:var(--chip);color:var(--muted);line-height:1.2}
+#steps li[aria-current=true]{background:var(--ink);color:var(--panel)}
+#steps li:nth-child(3)[aria-current=true]{background:var(--fire);color:var(--panel)}
+.ctl{display:flex;align-items:center;gap:10px}
+.ctl input[type=range]{flex:1 1 auto;min-width:0;accent-color:var(--accent);height:28px}
+.ctl output{flex:0 0 46px;text-align:right;font-variant-numeric:tabular-nums;font-size:14px}
+.btn{background:var(--chip);border:1px solid var(--line);border-radius:6px;padding:7px 12px;cursor:pointer;touch-action:manipulation}
+#play{min-width:82px}
+.metal{fill:var(--chip);stroke:currentColor;stroke-width:1.5}
+.steel{fill:var(--line);stroke:currentColor;stroke-width:1.5}
+@media (max-width:820px){#top .grid{grid-template-columns:minmax(0,1fr)}#top{padding-top:22px}}
+</style>
+<header id="top" class="wrap">
+  <div class="toprow"><div class="eyebrow">Moteur thermique, pas à pas · moteurs BMW B47 et B57</div><div class="lang" role="group" aria-label="Langue"><button type="button" data-lang="fr" lang="fr" title="Français" aria-pressed="true">FR</button><button type="button" data-lang="en" lang="en" title="English" aria-pressed="false">EN</button><button type="button" data-lang="de" lang="de" title="Deutsch" aria-pressed="false">DE</button></div></div>
+  <div class="grid">
+    <div>
+      <h1>Le moteur thermique, <em>de l'air aux roues</em></h1>
+      <p class="lede">Un moteur à pistons brûle un peu de carburant dans beaucoup d'air, des dizaines de fois par seconde, et transforme chaque combustion en poussée sur un piston. Cette page suit le trajet complet, pièce après pièce, en s'appuyant sur deux diesels à explorer en 3D.</p>
+      <div class="links">
+        <a href="b47/" data-model>Maquette du B47, quatre cylindres</a>
+        <a class="ghost" href="b57/" data-model>Maquette du B57, six cylindres</a>
+        <a class="ghost" href="transmission/" data-model>Vue de la transmission, du moteur aux roues</a>
+      </div>
+    </div>
+    <div id="demo">
+      <svg viewBox="0 0 360 420" role="img" aria-label="Coupe animée d'un cylindre diesel : le piston, la bielle et le vilebrequin tournent pendant que les deux soupapes et l'injecteur suivent les quatre temps du cycle">
+        <path id="portA" class="air" d="M22 52 H128 Q150 52 150 76 V106" fill="none" stroke-width="28" stroke-opacity=".3"/>
+        <path id="portE" class="exh" d="M338 52 H232 Q210 52 210 76 V106" fill="none" stroke-width="28" stroke-opacity=".3"/>
+        <path class="metal" d="M96 106 V24 H264 V106" fill-opacity=".35"/>
+        <rect class="metal" x="98" y="106" width="12" height="188"/>
+        <rect class="metal" x="250" y="106" width="12" height="188"/>
+        <rect id="gas" x="110" y="106" width="140" height="10" fill="#78afe1" fill-opacity=".3"/>
+        <g id="spray" opacity="0" class="fuel" stroke-width="2" stroke-linecap="round"><path d="M180 110 L150 128 M180 110 L164 134 M180 110 L196 134 M180 110 L210 128" fill="none"/></g>
+        <rect class="steel" x="174" y="30" width="12" height="70"/><path class="steel" d="M174 100 H186 L181 110 H179 Z"/>
+        <g id="valA"><line x1="150" y1="56" x2="150" y2="100" stroke="currentColor" stroke-width="4"/><path class="steel" d="M133 106 H167 L158 98 H142 Z"/></g>
+        <g id="valE"><line x1="210" y1="56" x2="210" y2="100" stroke="currentColor" stroke-width="4"/><path class="steel" d="M193 106 H227 L218 98 H202 Z"/></g>
+        <circle cx="180" cy="340" r="45" fill="none" stroke="currentColor" stroke-width="1" stroke-dasharray="3 5" opacity=".5"/>
+        <g id="crk" transform="translate(180 340)"><path class="steel" d="M-13 -45 H13 L20 6 A34 34 0 0 1 -20 6 Z"/><path class="steel" d="M-36 10 A40 40 0 0 0 36 10 L22 2 H-22 Z"/></g>
+        <line id="rod" x1="180" y1="157" x2="180" y2="295" stroke="currentColor" stroke-width="11" stroke-linecap="round" opacity=".75"/>
+        <circle id="big" class="steel" cx="180" cy="295" r="13"/>
+        <circle class="steel" cx="180" cy="340" r="11"/>
+        <g id="pis"><rect class="metal" x="111" y="113" width="138" height="62" rx="4" fill-opacity="1"/><path d="M156 113 Q162 128 180 120 Q198 128 204 113 Z" fill="var(--bg)" stroke="currentColor" stroke-width="1.2"/><path d="M111 123 H249 M111 129 H249 M111 136 H249" stroke="currentColor" stroke-width="1.2" fill="none"/><circle class="steel" cx="180" cy="157" r="9"/></g>
+        <text x="24" y="30">air</text><text x="336" y="30" text-anchor="end">gaz brûlés</text><text x="180" y="18" text-anchor="middle">injecteur</text>
+      </svg>
+      <div id="stroke" aria-live="polite"></div>
+      <p id="strokeTxt"></p>
+      <ol id="steps"><li>Admission</li><li>Compression</li><li>Détente</li><li>Échappement</li></ol>
+      <div class="ctl"><button class="btn" id="play" type="button" aria-pressed="true">Pause</button><input id="ang" type="range" min="0" max="720" step="1" value="20" aria-label="Angle du vilebrequin sur un cycle"><output id="angv" for="ang"></output></div>
+    </div>
+  </div>
+</header>
+
+<style>
+#nav{position:sticky;top:0;z-index:5;background:var(--bg);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+#nav .bar{display:flex;align-items:center;gap:10px;max-width:1040px;margin:0 auto;padding:0 20px;box-sizing:border-box}
+#nav ol{flex:1 1 auto;min-width:0;display:flex;gap:4px;margin:0;padding:8px 0;list-style:none;overflow-x:auto;scrollbar-width:thin}
+#nav a{display:block;white-space:nowrap;text-decoration:none;color:var(--ink);font-size:14px;padding:5px 10px;border-radius:999px}
+#nav a:hover{background:var(--chip)}
+#nav a b{font:600 14px var(--display);color:var(--muted);margin-right:5px;letter-spacing:.04em}
+</style>
+<nav id="nav" aria-label="Chapitres">
+  <div class="bar"><ol>
+    <li><a href="#principe"><b>01</b>Principe</a></li><li><a href="#cycle"><b>02</b>Quatre temps</a></li><li><a href="#bielle"><b>03</b>Bielle et vilebrequin</a></li>
+    <li><a href="#air"><b>04</b>Air</a></li><li><a href="#gazole"><b>05</b>Gazole</a></li><li><a href="#distribution"><b>06</b>Distribution</a></li>
+    <li><a href="#cylindres"><b>07</b>Cylindres</a></li><li><a href="#huile"><b>08</b>Huile et eau</a></li><li><a href="#echappement"><b>09</b>Échappement</a></li>
+    <li><a href="#couple"><b>10</b>Couple et puissance</a></li><li><a href="#maquettes">Maquettes</a></li>
+  </ol><div class="lang" role="group" aria-label="Langue"><button type="button" data-lang="fr" lang="fr" title="Français" aria-pressed="true">FR</button><button type="button" data-lang="en" lang="en" title="English" aria-pressed="false">EN</button><button type="button" data-lang="de" lang="de" title="Deutsch" aria-pressed="false">DE</button></div></div>
+</nav>
+
+<style>
+main section{display:grid;grid-template-columns:150px minmax(0,1fr);gap:8px 30px;padding:38px 0;border-bottom:1px solid var(--line);scroll-margin-top:52px}
+.mark{font:600 46px/1 var(--display);color:var(--line)}
+.mark span{display:block;font:500 14px/1.3 var(--display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-top:6px}
+main h2{font-size:32px;margin-bottom:12px}
+.see{border-left:3px solid var(--accent);padding:2px 0 2px 12px;color:var(--muted);font-size:14px;margin-top:14px}
+.see b{color:var(--ink);font-weight:600}
+@media (max-width:820px){main section{grid-template-columns:minmax(0,1fr);padding:28px 0}.mark{font-size:30px;display:flex;align-items:baseline;gap:10px}.mark span{margin:0}}
+</style>
+<main class="wrap">
+
+  <section id="principe">
+    <div class="mark">01<span>Principe</span></div>
+    <div>
+      <h2>De la chaleur à la rotation</h2>
+      <p>Brûler du carburant dégage de la chaleur. Dans un espace clos, cette chaleur fait monter la pression des gaz, qui repoussent un piston. Une bielle et un vilebrequin transforment ce va-et-vient en rotation, que la boîte de vitesses transmet aux roues.</p>
+      <p>Tout le reste du moteur sert cette chaîne : faire entrer l'air, doser le carburant, ouvrir et fermer au bon moment, graisser, refroidir, évacuer. Une part seulement de la chaleur devient du travail, environ 40 % au mieux sur un bon diesel automobile. Le reste part dans les gaz d'échappement, le circuit de refroidissement et les frottements.</p>
+      <figure>
+        <svg viewBox="0 0 760 236" role="img" aria-label="Chaîne de l'énergie : l'air et le gazole brûlent dans le cylindre, la pression pousse le piston, la bielle fait tourner le vilebrequin, la boîte entraîne les roues ; de la chaleur se perd à chaque étape">
+          <defs><marker id="ar1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="currentColor"/></marker></defs>
+          <g fill="none" stroke="currentColor" stroke-width="1.5">
+            <rect class="air" x="8" y="24" width="92" height="40" rx="4"/><rect class="fuel" x="8" y="84" width="92" height="40" rx="4"/>
+            <rect class="fire" x="162" y="46" width="126" height="56" rx="4" stroke-width="2.5"/><rect x="342" y="46" width="104" height="56" rx="4"/><rect x="500" y="46" width="118" height="56" rx="4"/><rect x="672" y="46" width="80" height="56" rx="4"/>
+            <path d="M100 44 H130 V66 H160" marker-end="url(#ar1)"/><path d="M100 104 H130 V84 H160" marker-end="url(#ar1)"/>
+            <path d="M288 74 H340" marker-end="url(#ar1)"/><path d="M446 74 H498" marker-end="url(#ar1)"/><path d="M618 74 H670" marker-end="url(#ar1)"/>
+            <g stroke-dasharray="4 4" class="exh"><path d="M225 102 V168" marker-end="url(#ar1)"/><path d="M394 102 V168" marker-end="url(#ar1)"/><path d="M559 102 V168" marker-end="url(#ar1)"/></g>
+          </g>
+          <text x="54" y="49" text-anchor="middle">Air</text><text x="54" y="109" text-anchor="middle">Gazole</text>
+          <text x="225" y="70" text-anchor="middle">Combustion</text><text x="225" y="87" text-anchor="middle">dans le cylindre</text>
+          <text x="394" y="70" text-anchor="middle">Poussée</text><text x="394" y="87" text-anchor="middle">sur le piston</text>
+          <text x="559" y="70" text-anchor="middle">Rotation</text><text x="559" y="87" text-anchor="middle">du vilebrequin</text>
+          <text x="712" y="79" text-anchor="middle">Roues</text>
+          <text x="314" y="66" text-anchor="middle">pression</text><text x="472" y="66" text-anchor="middle">bielle</text><text x="644" y="66" text-anchor="middle">boîte</text>
+          <text x="225" y="188" text-anchor="middle">gaz d'échappement</text><text x="225" y="204" text-anchor="middle">encore chauds</text>
+          <text x="394" y="188" text-anchor="middle">chaleur cédée</text><text x="394" y="204" text-anchor="middle">à l'eau et à l'huile</text>
+          <text x="559" y="188" text-anchor="middle">frottements</text>
+        </svg>
+        <figcaption>La chaîne de l'énergie. Les flèches pleines portent le travail utile, les flèches pointillées la chaleur perdue en route.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <style>
+  #cycle dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 26px;margin:16px 0 0}
+  #cycle dt{font:600 20px var(--display)}
+  #cycle dt small{font:400 13px var(--body);color:var(--muted);margin-left:6px}
+  #cycle dd{margin:2px 0 0;font-size:15px}
+  #cycle dt.hot{color:var(--fire)}
+  .band{fill:var(--chip)}.band.hot{fill:var(--fire);opacity:.16}
+  @media (max-width:620px){#cycle dl{grid-template-columns:1fr}}
+  </style>
+  <section id="cycle">
+    <div class="mark">02<span>Quatre temps</span></div>
+    <div>
+      <h2>Quatre courses du piston, deux tours de vilebrequin</h2>
+      <p>Un cycle complet demande quatre courses du piston. Un seul de ces quatre temps produit du travail ; les trois autres préparent le suivant, entraînés par l'élan du volant moteur et par les autres cylindres. La coupe animée en haut de page suit ce cycle : son curseur parcourt les deux tours.</p>
+      <dl>
+        <div><dt>Admission <small>0 à 180°</small></dt><dd>La soupape d'admission est ouverte, le piston descend et le cylindre se remplit. Sur un diesel, il n'entre que de l'air.</dd></div>
+        <div><dt>Compression <small>180 à 360°</small></dt><dd>Les soupapes sont fermées, le piston remonte. Sur le B47, l'air est tassé dans un volume 16,5 fois plus petit : sa pression et sa température montent fortement.</dd></div>
+        <div><dt class="hot">Combustion et détente <small>360 à 540°</small></dt><dd>Autour du point mort haut, l'injecteur pulvérise le gazole, qui s'enflamme seul au contact de l'air brûlant. Les gaz repoussent le piston : c'est le temps moteur.</dd></div>
+        <div><dt>Échappement <small>540 à 720°</small></dt><dd>La soupape d'échappement s'ouvre, le piston remonte et chasse les gaz brûlés vers le turbo.</dd></div>
+      </dl>
+      <figure>
+        <svg id="pv" viewBox="0 0 720 214" role="img" aria-label="Allure de la pression dans le cylindre sur un cycle : faible à l'admission, montée pendant la compression, pic juste après le point mort haut, puis chute pendant la détente et l'échappement">
+          <rect class="band" x="40" y="16" width="165" height="150" opacity=".35"/><rect class="band" x="205" y="16" width="165" height="150" opacity=".7"/><rect class="band hot" x="370" y="16" width="165" height="150"/><rect class="band" x="535" y="16" width="165" height="150" opacity=".35"/>
+          <path d="M40 16 V166 H700" fill="none" stroke="currentColor" stroke-width="1.2"/>
+          <path id="pvPath" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/>
+          <line id="pvLine" y1="16" y2="166" stroke="currentColor" stroke-width="1" stroke-dasharray="3 4"/><circle id="pvDot" r="5" fill="var(--accent)"/>
+          <text x="122" y="186" text-anchor="middle">Admission</text><text x="287" y="186" text-anchor="middle">Compression</text><text x="452" y="186" text-anchor="middle">Détente</text><text x="617" y="186" text-anchor="middle">Échappement</text>
+          <text x="40" y="206" text-anchor="middle">0°</text><text x="370" y="206" text-anchor="middle">360° · point mort haut</text><text x="700" y="206" text-anchor="end">720°</text>
+          <text transform="translate(16 92) rotate(-90)" text-anchor="middle">Pression</text>
+        </svg>
+        <figcaption>Allure de la pression dans le cylindre, calculée avec un modèle simplifié et tracée sans échelle : les valeurs réelles dépendent du moteur et de la charge. Le point suit la coupe animée.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <style>
+  .calc{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:15px}
+  .calc th,.calc td{padding:7px 8px 7px 0;border-top:1px solid var(--line);text-align:left;vertical-align:top}
+  .calc th{font-weight:600}
+  .calc td:not(:first-child),.calc th:not(:first-child){text-align:right;padding-right:0;padding-left:8px}
+  .formula{font:500 20px var(--display);letter-spacing:.02em;margin:4px 0 10px}
+  </style>
+  <section id="bielle">
+    <div class="mark">03<span>Bielle et vilebrequin</span></div>
+    <div>
+      <h2>Du va-et-vient à la rotation</h2>
+      <p>Le piston coulisse dans le cylindre, rendu étanche par ses segments. La bielle le relie au maneton du vilebrequin, décalé par rapport à l'axe de rotation : quand le piston descend, le maneton tourne. La course du piston vaut deux fois ce décalage, soit 90 mm pour un rayon de 45 mm.</p>
+      <p>La cylindrée est le volume balayé par les pistons. Elle se déduit de l'alésage, le diamètre du cylindre, et de la course. Le rapport volumétrique compare le volume du cylindre piston en bas et piston en haut.</p>
+      <figure>
+        <div class="formula">cylindrée unitaire = π ÷ 4 × alésage² × course</div>
+        <table class="calc">
+          <thead><tr><th></th><th>B47, 4 cylindres</th><th>B57, 6 cylindres</th></tr></thead>
+          <tbody>
+            <tr><td>Alésage × course</td><td>84 × 90 mm</td><td>84 × 90 mm</td></tr>
+            <tr><td>Volume balayé par un piston</td><td id="vu4"></td><td id="vu6"></td></tr>
+            <tr><td>Cylindrée totale</td><td id="vt4"></td><td id="vt6"></td></tr>
+            <tr><td>Volume restant au point mort haut, à 16,5 pour 1</td><td id="vc4"></td><td id="vc6"></td></tr>
+          </tbody>
+        </table>
+        <figcaption>Les deux moteurs partagent le même cylindre : le six-cylindres est, pour l'essentiel, le quatre-cylindres avec deux cylindres de plus.</figcaption>
+      </figure>
+      <p class="see"><b>Dans les maquettes :</b> en vue écorchée, choisissez Vilebrequin, Bielles ou Pistons dans la liste des pièces.</p>
+    </div>
+  </section>
+
+  <section id="air">
+    <div class="mark">04<span>Air</span></div>
+    <div>
+      <h2>Respirer : l'admission et le turbo</h2>
+      <p>La puissance dépend de la masse d'air que le moteur parvient à faire entrer : plus d'air permet de brûler plus de gazole. Le turbocompresseur récupère pour cela l'énergie des gaz d'échappement. Ils font tourner une turbine, solidaire d'un compresseur qui pousse l'air frais vers les cylindres.</p>
+      <p>Comprimé, l'air s'échauffe. Un échangeur le refroidit avant le collecteur d'admission, car un air plus froid est plus dense. Sur le B47, la turbine est à géométrie variable : des ailettes orientables accélèrent les gaz à bas régime pour que le turbo réponde tôt.</p>
+      <figure>
+        <svg viewBox="0 0 760 284" role="img" aria-label="Circuit des gaz : l'air passe par le filtre, le compresseur, l'échangeur et le collecteur d'admission jusqu'aux cylindres ; les gaz brûlés passent par le collecteur d'échappement, la turbine puis la dépollution ; turbine et compresseur partagent le même arbre, et la vanne EGR renvoie une part des gaz vers l'admission">
+          <defs><marker id="arA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path class="m-air" d="M0 0 L10 5 L0 10 Z"/></marker><marker id="arE" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path class="m-exh" d="M0 0 L10 5 L0 10 Z"/></marker></defs>
+          <g fill="none" stroke-width="1.5" stroke="currentColor">
+            <rect x="20" y="30" width="120" height="44" rx="4"/><rect x="170" y="30" width="120" height="44" rx="4"/><rect x="320" y="30" width="120" height="44" rx="4"/><rect x="456" y="30" width="176" height="44" rx="4"/>
+            <rect x="640" y="118" width="100" height="64" rx="4" stroke-width="2.5" class="fire"/>
+            <rect x="456" y="226" width="176" height="44" rx="4"/><rect x="170" y="226" width="120" height="44" rx="4"/><rect x="20" y="226" width="120" height="44" rx="4"/>
+            <g class="air" stroke-width="3"><path d="M140 52 H168" marker-end="url(#arA)"/><path d="M290 52 H318" marker-end="url(#arA)"/><path d="M440 52 H454" marker-end="url(#arA)"/><path d="M632 52 H690 V116" marker-end="url(#arA)"/></g>
+            <g class="exh" stroke-width="3"><path d="M690 182 V248 H634" marker-end="url(#arE)"/><path d="M456 248 H292" marker-end="url(#arE)"/><path d="M170 248 H142" marker-end="url(#arE)"/></g>
+            <path d="M230 74 V226" stroke-width="5"/>
+            <path class="exh" d="M500 226 V77" stroke-width="2.5" stroke-dasharray="5 4" marker-end="url(#arE)"/>
+          </g>
+          <text x="80" y="57" text-anchor="middle">Filtre à air</text><text x="230" y="57" text-anchor="middle">Compresseur</text><text x="380" y="57" text-anchor="middle">Échangeur</text><text x="545" y="57" text-anchor="middle">Collecteur d'admission</text>
+          <text x="690" y="155" text-anchor="middle">Cylindres</text>
+          <text x="545" y="253" text-anchor="middle">Collecteur d'échappement</text><text x="230" y="253" text-anchor="middle">Turbine</text><text x="80" y="246" text-anchor="middle">Catalyseur et</text><text x="80" y="262" text-anchor="middle">filtre à particules</text>
+          <text x="305" y="22" text-anchor="middle">air comprimé, chaud</text><text x="380" y="94" text-anchor="middle">air refroidi, dense</text>
+          <text x="240" y="154">même arbre</text><text x="490" y="146" text-anchor="end">EGR : une part des gaz</text><text x="490" y="162" text-anchor="end">retourne à l'admission</text>
+          <text x="374" y="240" text-anchor="middle">gaz brûlés</text>
+        </svg>
+        <figcaption>Le circuit des gaz. En bleu l'air frais, en gris les gaz brûlés. La turbine et le compresseur sont montés sur le même arbre : ce sont les gaz d'échappement qui paient la suralimentation.</figcaption>
+      </figure>
+      <p class="see"><b>Dans les maquettes :</b> passez les carters sur « Fermés » et regardez le côté échappement pour le turbo, le côté opposé pour le collecteur d'admission.</p>
+    </div>
+  </section>
+
+  <style>
+  .vs{width:100%;border-collapse:collapse;table-layout:fixed;font-size:15px;margin-top:6px}
+  .vs th,.vs td{padding:8px 10px 8px 0;border-top:1px solid var(--line);text-align:left;vertical-align:top;overflow-wrap:anywhere;hyphens:auto}
+  .vs thead th{font:600 18px var(--display);border-top:0}
+  .vs tbody th{font-weight:500;color:var(--muted)}
+  .vs thead th:first-child{width:30%}
+  </style>
+  <section id="gazole">
+    <div class="mark">05<span>Gazole</span></div>
+    <div>
+      <h2>Nourrir : la rampe commune</h2>
+      <p>Une pompe haute pression, entraînée par le moteur, met le gazole sous très forte pression, jusqu'à 2 000 bar sur le B47, et le stocke dans une rampe commune à tous les cylindres. Chaque injecteur, commandé électriquement, s'ouvre un très court instant pour pulvériser le carburant au centre de la chambre, creusée dans la tête du piston.</p>
+      <p>La quantité injectée règle le couple : un diesel n'a pas besoin de brider son air pour doser sa puissance. L'injection est souvent fractionnée en plusieurs jets par cycle, ce qui adoucit la combustion et réduit le bruit.</p>
+      <figure>
+        <svg viewBox="0 0 760 146" role="img" aria-label="Circuit du gazole : du réservoir au filtre, à la pompe haute pression, à la rampe commune puis aux injecteurs, avec un retour vers le réservoir">
+          <defs><marker id="arF" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path class="m-fuel" d="M0 0 L10 5 L0 10 Z"/></marker></defs>
+          <g fill="none" stroke="currentColor" stroke-width="1.5">
+            <rect x="10" y="34" width="100" height="44" rx="4"/><rect x="152" y="34" width="80" height="44" rx="4"/><rect x="274" y="34" width="150" height="44" rx="4"/><rect x="474" y="34" width="130" height="44" rx="4" class="fuel" stroke-width="2.5"/><rect x="654" y="34" width="96" height="44" rx="4"/>
+            <g class="fuel"><path d="M110 56 H150" marker-end="url(#arF)"/><path d="M232 56 H272" marker-end="url(#arF)"/><path d="M424 56 H472" stroke-width="3.5" marker-end="url(#arF)"/><path d="M604 56 H652" stroke-width="3.5" marker-end="url(#arF)"/>
+            <path d="M702 78 V118 H60 V80" stroke-dasharray="5 4" marker-end="url(#arF)"/></g>
+          </g>
+          <text x="60" y="61" text-anchor="middle">Réservoir</text><text x="192" y="61" text-anchor="middle">Filtre</text><text x="349" y="61" text-anchor="middle">Pompe haute pression</text><text x="539" y="61" text-anchor="middle">Rampe commune</text><text x="702" y="61" text-anchor="middle">Injecteurs</text>
+          <text x="191" y="24" text-anchor="middle">basse pression</text><text x="539" y="24" text-anchor="middle">jusqu'à 2 000 bar sur le B47</text><text x="380" y="136" text-anchor="middle">retour du gazole non injecté</text>
+        </svg>
+        <figcaption>Le circuit du gazole. Le trait épais marque la partie sous haute pression.</figcaption>
+      </figure>
+      <table class="vs">
+        <thead><tr><th></th><th>Diesel</th><th>Essence</th></tr></thead>
+        <tbody>
+          <tr><th>Ce qui est comprimé</th><td>De l'air seul</td><td>De l'air et de l'essence</td></tr>
+          <tr><th>Allumage</th><td>Par la chaleur de la compression</td><td>Par l'étincelle d'une bougie</td></tr>
+          <tr><th>Rapport volumétrique</th><td>Élevé : 16,5 sur le B47</td><td>Plus bas, de l'ordre de 10 à 12</td></tr>
+          <tr><th>Réglage de la charge</th><td>Par la quantité de gazole injectée</td><td>Par la quantité de mélange admise</td></tr>
+        </tbody>
+      </table>
+      <p class="see"><b>Dans les maquettes :</b> choisissez Pompe haute pression, Rampe commune puis Injecteurs pour suivre le circuit.</p>
+    </div>
+  </section>
+
+  <section id="distribution">
+    <div class="mark">06<span>Distribution</span></div>
+    <div>
+      <h2>Synchroniser : arbres à cames et soupapes</h2>
+      <p>Chaque cylindre a quatre soupapes, deux pour l'admission et deux pour l'échappement. Des cames les poussent par l'intermédiaire de linguets à rouleau, des ressorts les referment. Comme un cycle dure deux tours, les arbres à cames tournent deux fois moins vite que le vilebrequin.</p>
+      <p>Sur les B47 et B57, l'entraînement se fait par chaînes, du côté de la boîte de vitesses. Une première chaîne va du vilebrequin à la pompe haute pression, une seconde de la pompe à l'arbre à cames d'admission, qui entraîne à son tour l'arbre d'échappement par un couple de pignons.</p>
+      <p>Ce calage doit rester exact. Sur un diesel, l'espace au point mort haut est si réduit qu'une soupape ouverte au mauvais moment toucherait le piston.</p>
+      <p class="see"><b>Dans les maquettes :</b> masquez les périphériques et choisissez Distribution par chaînes, puis Arbres à cames et Linguets à rouleau.</p>
+    </div>
+  </section>
+
+  <style>
+  .tl{display:grid;gap:14px}
+  .tl h3{font-size:19px;margin-bottom:4px}
+  .t-adm{fill:var(--air);opacity:.4}.t-com{fill:var(--air);opacity:.85}.t-det{fill:var(--fire)}.t-ech{fill:var(--exh);opacity:.55}
+  .key{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--muted);margin-top:10px}
+  .key i{display:inline-block;width:14px;height:10px;border-radius:2px;margin-right:6px;vertical-align:baseline}
+  .k-adm{background:var(--air);opacity:.4}.k-com{background:var(--air);opacity:.85}.k-det{background:var(--fire)}.k-ech{background:var(--exh);opacity:.55}
+  </style>
+  <section id="cylindres">
+    <div class="mark">07<span>Cylindres</span></div>
+    <div>
+      <h2>Plusieurs cylindres : régularité et équilibre</h2>
+      <p>Un cylindre seul ne pousse que pendant un quart du cycle. En décalant plusieurs cylindres, on répartit les temps moteurs sur les deux tours. Avec quatre cylindres, une détente commence tous les 180° : elles se suivent sans se chevaucher. Avec six, il en commence une tous les 120° : la moitié du temps, deux cylindres poussent ensemble, et le couple est plus régulier.</p>
+      <figure>
+        <div class="tl">
+          <div><h3>Quatre cylindres, ordre 1-3-4-2</h3><svg id="tl4" role="img" aria-label="Temps de chaque cylindre du quatre-cylindres sur deux tours : une seule détente à la fois"></svg></div>
+          <div><h3>Six cylindres, ordre 1-5-3-6-2-4</h3><svg id="tl6" role="img" aria-label="Temps de chaque cylindre du six-cylindres sur deux tours : une ou deux détentes à la fois"></svg></div>
+        </div>
+        <div class="key"><span><i class="k-adm"></i><span class="kl">Admission</span></span><span><i class="k-com"></i><span class="kl">Compression</span></span><span><i class="k-det"></i><span class="kl">Détente</span></span><span><i class="k-ech"></i><span class="kl">Échappement</span></span></div>
+        <figcaption>Ce que fait chaque cylindre sur deux tours de vilebrequin. La dernière ligne compte les cylindres en détente au même instant. Le trait vertical suit la coupe animée, qui joue le rôle du cylindre 1.</figcaption>
+      </figure>
+      <p>L'équilibre des masses dépend aussi du nombre de cylindres. Sur un quatre-cylindres en ligne, les pistons montent et descendent par paires et laissent une vibration résiduelle, deux fois par tour. Le B47 la compense avec deux arbres d'équilibrage qui tournent à double régime. Un six-cylindres en ligne s'équilibre de lui-même : le B57 n'en a pas.</p>
+      <p class="see"><b>Dans les maquettes :</b> comparez le tableau « Cycle à quatre temps » des deux pages, et cherchez les Arbres d'équilibrage sur le B47.</p>
+    </div>
+  </section>
+
+  <section id="huile">
+    <div class="mark">08<span>Huile et eau</span></div>
+    <div>
+      <h2>Tenir dans la durée : graisser et refroidir</h2>
+      <p>L'huile sépare les pièces en mouvement par un film sous pression. Une pompe l'aspire dans le carter à travers une crépine, la pousse dans le filtre puis dans les canaux du bloc vers les paliers du vilebrequin, les bielles, les arbres à cames et le turbo. Des gicleurs en projettent aussi sous les pistons pour les refroidir. Elle retombe ensuite dans le carter par gravité.</p>
+      <p>Le liquide de refroidissement circule autour des cylindres et dans la culasse, poussé par la pompe à eau, puis cède sa chaleur à l'air dans le radiateur. Tant que le moteur est froid, un thermostat court-circuite le radiateur pour atteindre vite la température de fonctionnement.</p>
+      <p class="see"><b>Dans les maquettes :</b> écartez les sous-ensembles pour voir la Pompe à huile et à vide et sa crépine dans le carter ; la Pompe à eau est sur la façade avant.</p>
+    </div>
+  </section>
+
+  <section id="echappement">
+    <div class="mark">09<span data-k="Échappement (chapitre)">Échappement</span></div>
+    <div>
+      <h2>Sortir proprement : l'échappement et la dépollution</h2>
+      <p>En quittant le cylindre, les gaz traversent d'abord la turbine du turbo, qui leur prend une partie de leur énergie. Ils passent ensuite dans les organes de dépollution, placés au plus près du moteur pour chauffer vite. Un catalyseur traite les gaz nocifs ; un filtre à particules retient les suies, puis les brûle lors de régénérations périodiques.</p>
+      <p>Les oxydes d'azote se forment quand la combustion est très chaude. Pour en produire moins, la vanne EGR renvoie une part de gaz d'échappement refroidis vers l'admission : ils diluent l'air et abaissent la température de combustion. Selon les versions, un catalyseur à accumulation ou une injection d'AdBlue traite ce qui reste.</p>
+      <p class="see"><b>Dans les maquettes :</b> choisissez Collecteur d'échappement, Turbocompresseur, Dépollution et Recirculation des gaz.</p>
+    </div>
+  </section>
+
+  <style>
+  #pc{display:grid;gap:10px}
+  #pc .row{display:grid;grid-template-columns:104px minmax(0,1fr) 116px;gap:12px;align-items:center}
+  @media (max-width:620px){#pc .row{grid-template-columns:minmax(0,1fr) auto;gap:2px 12px}#pc .row input{grid-column:1/-1;grid-row:2}}
+  #pc input[type=range]{width:100%;accent-color:var(--accent);height:28px}
+  #pc output{text-align:right;font-variant-numeric:tabular-nums}
+  #pcOut{font:600 30px/1.1 var(--display);margin-top:4px}
+  #pcOut small{font:400 14px var(--body);color:var(--muted);margin-left:8px}
+  .presets{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+  .presets button{font-size:13px;padding:6px 10px}
+  </style>
+  <section id="couple">
+    <div class="mark">10<span>Couple et puissance</span></div>
+    <div>
+      <h2>Ce qui arrive aux roues</h2>
+      <p>Le couple mesure la force de rotation au vilebrequin ; la puissance, le travail fourni par seconde. Les deux sont liés par le régime : la puissance est le produit du couple par la vitesse de rotation.</p>
+      <p>Un diesel turbo donne son couple maximal très tôt, puis ce couple baisse à haut régime alors que la puissance continue de monter. Le B47 affiche ainsi 400 Nm dès 1 750 tr/min, mais atteint ses 140 kW à 4 000 tr/min, où il ne lui reste qu'environ 334 Nm.</p>
+      <figure>
+        <div class="formula">puissance (kW) = couple (Nm) × régime (tr/min) ÷ 9 549</div>
+        <div id="pc">
+          <div class="row"><label for="pcC">Couple</label><input id="pcC" type="range" min="50" max="700" step="5" value="400"><output id="pcCv" for="pcC"></output></div>
+          <div class="row"><label for="pcN">Régime</label><input id="pcN" type="range" min="800" max="5000" step="50" value="2500"><output id="pcNv" for="pcN"></output></div>
+          <div id="pcOut" aria-live="polite"></div>
+          <div class="presets">
+            <button class="btn" type="button" data-c="400" data-n="2500">B47 au couple maximal</button><button class="btn" type="button" data-c="335" data-n="4000">B47 à la puissance maximale</button>
+            <button class="btn" type="button" data-c="620" data-n="2500">B57 au couple maximal</button><button class="btn" type="button" data-c="465" data-n="4000">B57 à la puissance maximale</button>
+          </div>
+        </div>
+        <figcaption>Déplacez les curseurs ou choisissez un point de fonctionnement. Les couples à la puissance maximale sont déduits de la formule, arrondis à 5 Nm.</figcaption>
+      </figure>
+      <p>Entre le vilebrequin et les roues, le volant moteur lisse les à-coups des combustions, l'embrayage ou le convertisseur permet de désaccoupler le moteur, et la boîte de vitesses choisit le rapport qui le garde dans sa plage utile.</p>
+      <p class="see"><b>Dans la vue de la transmission :</b> choisissez un régime et un rapport, puis comparez les vitesses du moteur, de l'arbre de transmission et des roues. Passez en xDrive pour voir l'arbre avant.</p>
+    </div>
+  </section>
+
+  <style>
+  #maquettes{border-bottom:0}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px;margin:6px 0 22px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:16px;display:flex;flex-direction:column;gap:6px}
+  .card h3{font-size:24px}
+  .card p{margin:0;font-size:15px}
+  .card .num{color:var(--muted);font-size:14px;font-variant-numeric:tabular-nums}
+  .card a{margin-top:6px;font-weight:500}
+  .lex{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 26px;margin:8px 0 0}
+  .lex dt{font-weight:600}.lex dd{margin:0;font-size:15px;color:var(--muted)}
+  footer.wrap{color:var(--muted);font-size:13px;padding:8px 20px 40px}
+  footer.wrap p{max-width:none;margin:0 0 6px}
+  @media (max-width:620px){.lex{grid-template-columns:1fr}}
+  </style>
+  <section id="maquettes">
+    <div class="mark">3D<span>Maquettes</span></div>
+    <div>
+      <h2>Voir tout cela tourner</h2>
+      <div class="cards">
+        <div class="card"><h3>B47D20, quatre cylindres</h3><p class="num">1 995 cm³ · 140 kW · 400 Nm · ordre 1-3-4-2</p><p>Le 2,0 l de la 320d. À regarder pour ses deux arbres d'équilibrage et sa distribution côté boîte.</p><a href="b47/" data-model>Ouvrir la maquette du B47</a></div>
+        <div class="card"><h3>B57D30, six cylindres</h3><p class="num">2 993 cm³ · 195 kW · 620 Nm · ordre 1-5-3-6-2-4</p><p>Le 3,0 l des 530d et 730d. Même cylindre, deux de plus, et un vilebrequin calé à 120° qui s'équilibre seul.</p><a href="b57/" data-model>Ouvrir la maquette du B57</a></div>
+        <div class="card"><h3>Transmission, du moteur aux roues</h3><p class="num">8 rapports · pont 2,813 · propulsion ou xDrive</p><p>Le B47 entraîne la boîte automatique, l'arbre de transmission, le pont et les roues, dans un gabarit de berline aux cotes de la F30. À regarder pour lire la vitesse à chaque étage.</p><a href="transmission/" data-model>Ouvrir la vue de la transmission</a></div>
+      </div>
+      <h2>Petit lexique</h2>
+      <dl class="lex">
+        <div><dt>Alésage</dt><dd>Diamètre intérieur du cylindre.</dd></div>
+        <div><dt>Course</dt><dd>Distance parcourue par le piston entre ses deux positions extrêmes.</dd></div>
+        <div><dt>Point mort haut</dt><dd>Position la plus haute du piston, là où le volume est le plus petit.</dd></div>
+        <div><dt>Rapport volumétrique</dt><dd>Volume du cylindre piston en bas, divisé par le volume piston en haut.</dd></div>
+        <div><dt>Maneton</dt><dd>Portée excentrée du vilebrequin sur laquelle tourne la bielle.</dd></div>
+        <div><dt>Tourillon</dt><dd>Portée du vilebrequin dans l'axe de rotation, tenue par un palier.</dd></div>
+        <div><dt>Linguet</dt><dd>Petit levier entre la came et la soupape.</dd></div>
+        <div><dt>Rampe commune</dt><dd>Réserve de carburant sous haute pression, partagée par tous les injecteurs.</dd></div>
+        <div><dt>Géométrie variable</dt><dd>Ailettes orientables à l'entrée de la turbine, pour adapter le turbo au régime.</dd></div>
+        <div><dt>EGR</dt><dd>Recirculation d'une part des gaz d'échappement vers l'admission.</dd></div>
+      </dl>
+    </div>
+  </section>
+</main>
+<footer class="wrap"><p>Les chiffres des B47 et B57 viennent des fiches BMW et des sources détaillées dans chaque maquette. Les schémas de cette page sont des schémas de principe, pas des plans.</p><p>Site non officiel, sans lien avec BMW AG. Les noms de marque et de modèle ne servent qu'à désigner les moteurs et la voiture décrits.</p></footer>
+
+<script>
+(function () {
+  const $ = id => document.getElementById(id), R = 45, L = 138, CX = 180, CY = 340;
+  const still = matchMedia('(prefers-reduced-motion:reduce)').matches;
+  let ang = 20, playing = !still, last = 0, lang = 'fr', shown = -1;
+
+  // ── Langues : le français est écrit dans la page ; l'anglais et l'allemand viennent de ce dictionnaire, dont la clé est le texte français ──
+  const I18N = {"t":{"Moteur thermique, pas à pas · moteurs BMW B47 et B57":["Combustion engine, step by step · BMW B47 and B57 engines","Der Verbrennungsmotor, Schritt für Schritt · BMW-Motoren B47 und B57"],"Le moteur thermique, de l'air aux roues":["The combustion engine, <em>from air to wheels<\/em>","Der Verbrennungs&shy;motor, <em>von der Luft bis zum Rad<\/em>"],"Un moteur à pistons brûle un peu de carburant dans beaucoup d'air, des dizaines de fois par seconde, et transforme chaque combustion en poussée sur un piston. Cette page suit le trajet complet, pièce après pièce, en s'appuyant sur deux diesels à explorer en 3D.":["A piston engine burns a little fuel in a lot of air, dozens of times a second, and turns each combustion into a push on a piston. This page follows the whole path, part by part, using two diesel engines you can explore in 3D.","Ein Kolbenmotor verbrennt wenig Kraftstoff in viel Luft, Dutzende Male pro Sekunde, und macht aus jeder Verbrennung einen Stoß auf einen Kolben. Diese Seite folgt dem ganzen Weg, Bauteil für Bauteil, anhand von zwei Dieselmotoren, die sich in 3D erkunden lassen."],"Maquette du B47, quatre cylindres":["3D model of the B47, four cylinders","3D-Modell des B47, vier Zylinder"],"Maquette du B57, six cylindres":["3D model of the B57, six cylinders","3D-Modell des B57, sechs Zylinder"],"air":["air","Luft"],"gaz brûlés":["burnt gases","Abgase"],"injecteur":["injector","Injektor"],"Admission":["Intake","Ansaugen"],"Compression":["Compression","Verdichten"],"Détente":["Power","Arbeiten"],"Échappement":["Exhaust","Ausstoßen"],"01Principe":["<b>01<\/b>Principle","<b>01<\/b>Prinzip"],"02Quatre temps":["<b>02<\/b>Four strokes","<b>02<\/b>Vier Takte"],"03Bielle et vilebrequin":["<b>03<\/b>Con-rod and crankshaft","<b>03<\/b>Pleuel und Kurbelwelle"],"04Air":["<b>04<\/b>Air","<b>04<\/b>Luft"],"05Gazole":["<b>05<\/b>Fuel","<b>05<\/b>Kraftstoff"],"06Distribution":["<b>06<\/b>Valve timing","<b>06<\/b>Steuertrieb"],"07Cylindres":["<b>07<\/b>Cylinders","<b>07<\/b>Zylinder"],"08Huile et eau":["<b>08<\/b>Oil and coolant","<b>08<\/b>Öl und Kühlmittel"],"09Échappement":["<b>09<\/b>Exhaust","<b>09<\/b>Abgas"],"10Couple et puissance":["<b>10<\/b>Torque and power","<b>10<\/b>Drehmoment und Leistung"],"Maquettes":["3D models","3D-Modelle"],"Principe":["Principle","Prinzip"],"De la chaleur à la rotation":["From heat to rotation","Von der Wärme zur Drehung"],"Brûler du carburant dégage de la chaleur. Dans un espace clos, cette chaleur fait monter la pression des gaz, qui repoussent un piston. Une bielle et un vilebrequin transforment ce va-et-vient en rotation, que la boîte de vitesses transmet aux roues.":["Burning fuel releases heat. In a closed space, that heat raises the pressure of the gases, which push a piston away. A connecting rod and a crankshaft turn this back-and-forth motion into rotation, which the gearbox passes on to the wheels.","Beim Verbrennen von Kraftstoff wird Wärme frei. In einem geschlossenen Raum lässt diese Wärme den Druck der Gase steigen, und die Gase schieben einen Kolben weg. Pleuel und Kurbelwelle machen aus diesem Hin und Her eine Drehung, die das Getriebe an die Räder weitergibt."],"Tout le reste du moteur sert cette chaîne : faire entrer l'air, doser le carburant, ouvrir et fermer au bon moment, graisser, refroidir, évacuer. Une part seulement de la chaleur devient du travail, environ 40 % au mieux sur un bon diesel automobile. Le reste part dans les gaz d'échappement, le circuit de refroidissement et les frottements.":["Everything else in the engine serves this chain: letting air in, metering the fuel, opening and closing at the right moment, lubricating, cooling, getting the gases out. Only part of the heat becomes work, about 40% at best in a good car diesel. The rest leaves through the exhaust gases, the cooling system and friction.","Alles andere am Motor dient dieser Kette: Luft hereinlassen, Kraftstoff dosieren, im richtigen Moment öffnen und schließen, schmieren, kühlen, die Gase abführen. Nur ein Teil der Wärme wird zu Arbeit, bei einem guten Pkw-Diesel bestenfalls etwa 40 %. Der Rest geht über die Abgase, das Kühlsystem und die Reibung verloren."],"Air":["Air","Luft"],"Gazole":["Diesel fuel","Diesel"],"Combustion":["Combustion","Verbrennung"],"dans le cylindre":["in the cylinder","im Zylinder"],"Poussée":["Force","Kraft"],"sur le piston":["on the piston","auf den Kolben"],"Rotation":["Rotation","Drehung"],"du vilebrequin":["of the crankshaft","der Kurbelwelle"],"Roues":["Wheels","Räder"],"pression":["pressure","Druck"],"bielle":["con-rod","Pleuel"],"boîte":["gearbox","Getriebe"],"gaz d'échappement":["exhaust gases,","Abgase,"],"encore chauds":["still hot","noch heiß"],"chaleur cédée":["heat given up","Wärmeabgabe"],"à l'eau et à l'huile":["to coolant and oil","an Kühlmittel und Öl"],"frottements":["friction","Reibung"],"La chaîne de l'énergie. Les flèches pleines portent le travail utile, les flèches pointillées la chaleur perdue en route.":["The energy chain. Solid arrows carry the useful work, dashed arrows the heat lost along the way.","Die Energiekette. Durchgezogene Pfeile stehen für die Nutzarbeit, gestrichelte für die unterwegs verlorene Wärme."],"Quatre temps":["Four strokes","Vier Takte"],"Quatre courses du piston, deux tours de vilebrequin":["Four piston strokes, two crankshaft revolutions","Vier Hübe des Kolbens, zwei Umdrehungen der Kurbelwelle"],"Un cycle complet demande quatre courses du piston. Un seul de ces quatre temps produit du travail ; les trois autres préparent le suivant, entraînés par l'élan du volant moteur et par les autres cylindres. La coupe animée en haut de page suit ce cycle : son curseur parcourt les deux tours.":["A full cycle takes four piston strokes. Only one of the four produces work; the other three prepare the next one, carried along by the momentum of the flywheel and by the other cylinders. The animated cutaway at the top of the page follows this cycle: its slider runs through both revolutions.","Ein vollständiger Zyklus braucht vier Kolbenhübe. Nur einer der vier Takte leistet Arbeit; die drei anderen bereiten den nächsten vor, angetrieben vom Schwung des Schwungrads und von den anderen Zylindern. Der animierte Schnitt oben auf der Seite folgt diesem Zyklus: Sein Regler durchläuft beide Umdrehungen."],"Admission 0 à 180°":["Intake <small>0 to 180°<\/small>","Ansaugen <small>0 bis 180°<\/small>"],"La soupape d'admission est ouverte, le piston descend et le cylindre se remplit. Sur un diesel, il n'entre que de l'air.":["The intake valve is open, the piston moves down and the cylinder fills. In a diesel, only air comes in.","Das Einlassventil ist offen, der Kolben geht nach unten, der Zylinder füllt sich. Beim Diesel strömt nur Luft ein."],"Compression 180 à 360°":["Compression <small>180 to 360°<\/small>","Verdichten <small>180 bis 360°<\/small>"],"Les soupapes sont fermées, le piston remonte. Sur le B47, l'air est tassé dans un volume 16,5 fois plus petit : sa pression et sa température montent fortement.":["The valves are closed, the piston moves up. In the B47, the air is squeezed into a volume 16.5 times smaller: its pressure and temperature rise sharply.","Die Ventile sind geschlossen, der Kolben geht nach oben. Beim B47 wird die Luft auf ein 16,5-mal kleineres Volumen zusammengedrückt: Druck und Temperatur steigen stark an."],"Combustion et détente 360 à 540°":["Combustion and expansion <small>360 to 540°<\/small>","Verbrennen und Arbeiten <small>360 bis 540°<\/small>"],"Autour du point mort haut, l'injecteur pulvérise le gazole, qui s'enflamme seul au contact de l'air brûlant. Les gaz repoussent le piston : c'est le temps moteur.":["Around top dead centre, the injector sprays in the diesel fuel, which ignites by itself on contact with the hot air. The gases push the piston down: this is the power stroke.","Um den oberen Totpunkt spritzt der Injektor den Diesel ein, der sich an der heißen Luft von selbst entzündet. Die Gase drücken den Kolben nach unten: Das ist der Arbeitstakt."],"Échappement 540 à 720°":["Exhaust <small>540 to 720°<\/small>","Ausstoßen <small>540 bis 720°<\/small>"],"La soupape d'échappement s'ouvre, le piston remonte et chasse les gaz brûlés vers le turbo.":["The exhaust valve opens, the piston moves up and pushes the burnt gases out towards the turbo.","Das Auslassventil öffnet, der Kolben geht nach oben und schiebt die verbrannten Gase zum Turbolader."],"360° · point mort haut":["360° · top dead centre","360° · oberer Totpunkt"],"Pression":["Pressure","Druck"],"Allure de la pression dans le cylindre, calculée avec un modèle simplifié et tracée sans échelle : les valeurs réelles dépendent du moteur et de la charge. Le point suit la coupe animée.":["Shape of the pressure in the cylinder, computed with a simplified model and drawn without a scale: real values depend on the engine and the load. The dot follows the animated cutaway.","Verlauf des Drucks im Zylinder, mit einem vereinfachten Modell berechnet und ohne Maßstab gezeichnet: Die realen Werte hängen von Motor und Last ab. Der Punkt folgt dem animierten Schnitt."],"Bielle et vilebrequin":["Con-rod and crankshaft","Pleuel und Kurbelwelle"],"Du va-et-vient à la rotation":["From back-and-forth to rotation","Vom Hin und Her zur Drehung"],"Le piston coulisse dans le cylindre, rendu étanche par ses segments. La bielle le relie au maneton du vilebrequin, décalé par rapport à l'axe de rotation : quand le piston descend, le maneton tourne. La course du piston vaut deux fois ce décalage, soit 90 mm pour un rayon de 45 mm.":["The piston slides in the cylinder, sealed by its rings. The connecting rod links it to the crankpin, which is offset from the axis of rotation: when the piston moves down, the crankpin goes round. The piston's stroke is twice that offset, i.e. 90 mm for a 45 mm radius.","Der Kolben gleitet im Zylinder, abgedichtet durch seine Kolbenringe. Das Pleuel verbindet ihn mit dem Hubzapfen der Kurbelwelle, der gegenüber der Drehachse versetzt ist: Geht der Kolben nach unten, läuft der Hubzapfen im Kreis. Der Kolbenhub ist doppelt so groß wie dieser Versatz, also 90 mm bei einem Radius von 45 mm."],"La cylindrée est le volume balayé par les pistons. Elle se déduit de l'alésage, le diamètre du cylindre, et de la course. Le rapport volumétrique compare le volume du cylindre piston en bas et piston en haut.":["Displacement is the volume swept by the pistons. It follows from the bore, which is the cylinder diameter, and the stroke. The compression ratio compares the cylinder volume with the piston at the bottom and at the top.","Der Hubraum ist das Volumen, das die Kolben überstreichen. Er ergibt sich aus der Bohrung, also dem Zylinderdurchmesser, und dem Hub. Das Verdichtungsverhältnis vergleicht das Zylindervolumen bei Kolben unten und Kolben oben."],"cylindrée unitaire = π ÷ 4 × alésage² × course":["displacement per cylinder = π ÷ 4 × bore² × stroke","Hubraum je Zylinder = π ÷ 4 × Bohrung² × Hub"],"B47, 4 cylindres":["B47, 4 cylinders","B47, 4 Zylinder"],"B57, 6 cylindres":["B57, 6 cylinders","B57, 6 Zylinder"],"Alésage × course":["Bore × stroke","Bohrung × Hub"],"Volume balayé par un piston":["Volume swept by one piston","Hubvolumen eines Kolbens"],"Cylindrée totale":["Total displacement","Gesamthubraum"],"Volume restant au point mort haut, à 16,5 pour 1":["Volume left at top dead centre, at 16.5 to 1","Restvolumen im oberen Totpunkt, bei 16,5 : 1"],"Les deux moteurs partagent le même cylindre : le six-cylindres est, pour l'essentiel, le quatre-cylindres avec deux cylindres de plus.":["Both engines share the same cylinder: the six is, in essence, the four with two more cylinders.","Beide Motoren teilen sich denselben Zylinder: Der Sechszylinder ist im Wesentlichen der Vierzylinder mit zwei Zylindern mehr."],"Dans les maquettes : en vue écorchée, choisissez Vilebrequin, Bielles ou Pistons dans la liste des pièces.":["<b>In the 3D models:<\/b> in cutaway view, pick Crankshaft, Connecting rods or Pistons in the parts list.","<b>In den 3D-Modellen:<\/b> Wählen Sie in der aufgeschnittenen Ansicht Kurbelwelle, Pleuel oder Kolben in der Teileliste."],"Respirer : l'admission et le turbo":["Breathing: the intake and the turbo","Atmen: Ansaugtrakt und Turbolader"],"La puissance dépend de la masse d'air que le moteur parvient à faire entrer : plus d'air permet de brûler plus de gazole. Le turbocompresseur récupère pour cela l'énergie des gaz d'échappement. Ils font tourner une turbine, solidaire d'un compresseur qui pousse l'air frais vers les cylindres.":["Power depends on the mass of air the engine manages to take in: more air lets it burn more fuel. To do this, the turbocharger recovers energy from the exhaust gases. They spin a turbine, which is fixed to a compressor that pushes fresh air towards the cylinders.","Die Leistung hängt von der Luftmasse ab, die der Motor ansaugen kann: Mehr Luft erlaubt es, mehr Kraftstoff zu verbrennen. Dafür nutzt der Abgasturbolader die Energie der Abgase. Sie treiben eine Turbine an, die fest mit einem Verdichter verbunden ist, der die Frischluft zu den Zylindern drückt."],"Comprimé, l'air s'échauffe. Un échangeur le refroidit avant le collecteur d'admission, car un air plus froid est plus dense. Sur le B47, la turbine est à géométrie variable : des ailettes orientables accélèrent les gaz à bas régime pour que le turbo réponde tôt.":["Compressed air heats up. An intercooler cools it before the intake manifold, because cooler air is denser. On the B47, the turbine has variable geometry: adjustable vanes speed up the gases at low engine speed so that the turbo responds early.","Verdichtete Luft erwärmt sich. Ein Ladeluftkühler kühlt sie vor dem Ansaugkrümmer ab, denn kühlere Luft ist dichter. Beim B47 hat die Turbine eine variable Geometrie: Verstellbare Leitschaufeln beschleunigen die Gase bei niedriger Drehzahl, damit der Turbolader früh anspricht."],"Filtre à air":["Air filter","Luftfilter"],"Compresseur":["Compressor","Verdichter"],"Échangeur":["Intercooler","Ladeluftkühler"],"Collecteur d'admission":["Intake manifold","Ansaugkrümmer"],"Cylindres":["Cylinders","Zylinder"],"Collecteur d'échappement":["Exhaust manifold","Abgaskrümmer"],"Catalyseur et":["Catalyst and","Katalysator und"],"filtre à particules":["particulate filter","Partikelfilter"],"air comprimé, chaud":["compressed air, hot","verdichtete Luft, heiß"],"air refroidi, dense":["cooled, denser air","gekühlte, dichtere Luft"],"même arbre":["same shaft","eine Welle"],"EGR : une part des gaz":["EGR: part of the gases","AGR: ein Teil der Abgase"],"retourne à l'admission":["returns to the intake","strömt zurück zum Einlass"],"Le circuit des gaz. En bleu l'air frais, en gris les gaz brûlés. La turbine et le compresseur sont montés sur le même arbre : ce sont les gaz d'échappement qui paient la suralimentation.":["The gas circuit. Fresh air in blue, burnt gases in grey. The turbine and the compressor sit on the same shaft: it is the exhaust gases that pay for the boost.","Der Gaskreislauf. Blau die Frischluft, grau die Abgase. Turbine und Verdichter sitzen auf derselben Welle: Die Aufladung wird von den Abgasen bezahlt."],"Dans les maquettes : passez les carters sur « Fermés » et regardez le côté échappement pour le turbo, le côté opposé pour le collecteur d'admission.":["<b>In the 3D models:<\/b> set the casings to “Closed” and look at the exhaust side for the turbo, the opposite side for the intake manifold.","<b>In den 3D-Modellen:<\/b> Stellen Sie die Gehäuse auf „Geschlossen“ und sehen Sie sich die Auslassseite mit dem Turbolader an, die Gegenseite mit dem Ansaugkrümmer."],"Nourrir : la rampe commune":["Feeding: the common rail","Versorgen: das Common Rail"],"Une pompe haute pression, entraînée par le moteur, met le gazole sous très forte pression, jusqu'à 2 000 bar sur le B47, et le stocke dans une rampe commune à tous les cylindres. Chaque injecteur, commandé électriquement, s'ouvre un très court instant pour pulvériser le carburant au centre de la chambre, creusée dans la tête du piston.":["A high-pressure pump, driven by the engine, puts the diesel fuel under very high pressure, up to 2,000 bar on the B47, and stores it in a rail shared by all the cylinders. Each injector, electrically controlled, opens for a very short moment to spray the fuel into the centre of the combustion chamber, which is a bowl in the piston crown.","Eine vom Motor angetriebene Hochdruckpumpe setzt den Diesel unter sehr hohen Druck, beim B47 bis zu 2.000 bar, und speichert ihn in einem Rail, das alle Zylinder gemeinsam versorgt. Jeder Injektor wird elektrisch angesteuert und öffnet nur für einen sehr kurzen Moment, um den Kraftstoff in die Mitte des Brennraums zu spritzen, der als Mulde im Kolbenboden liegt."],"La quantité injectée règle le couple : un diesel n'a pas besoin de brider son air pour doser sa puissance. L'injection est souvent fractionnée en plusieurs jets par cycle, ce qui adoucit la combustion et réduit le bruit.":["The quantity injected sets the torque: a diesel does not need to throttle its air to control its power. Injection is often split into several shots per cycle, which softens combustion and reduces noise.","Die eingespritzte Menge bestimmt das Drehmoment: Ein Diesel muss seine Luft nicht drosseln, um seine Leistung zu dosieren. Die Einspritzung wird oft auf mehrere Teilmengen pro Zyklus verteilt, das macht die Verbrennung weicher und leiser."],"Réservoir":["Tank","Tank"],"Filtre":["Filter","Filter"],"Pompe haute pression":["High-pressure pump","Hochdruckpumpe"],"Rampe commune":["Common rail","Common Rail"],"Injecteurs":["Injectors","Injektoren"],"basse pression":["low pressure","Niederdruck"],"jusqu'à 2 000 bar sur le B47":["up to 2,000 bar on the B47","bis zu 2.000 bar beim B47"],"retour du gazole non injecté":["return of fuel not injected","Rücklauf des nicht eingespritzten Kraftstoffs"],"Le circuit du gazole. Le trait épais marque la partie sous haute pression.":["The fuel circuit. The thick line marks the high-pressure part.","Der Kraftstoffkreislauf. Die dicke Linie zeigt den Hochdruckteil."],"Essence":["Petrol","Benzin"],"Ce qui est comprimé":["What is compressed","Was verdichtet wird"],"De l'air seul":["Air alone","Nur Luft"],"De l'air et de l'essence":["Air and petrol","Luft und Benzin"],"Allumage":["Ignition","Zündung"],"Par la chaleur de la compression":["By the heat of compression","Durch die Verdichtungswärme"],"Par l'étincelle d'une bougie":["By the spark of a spark plug","Durch den Funken einer Zündkerze"],"Rapport volumétrique":["Compression ratio","Verdichtungsverhältnis"],"Élevé : 16,5 sur le B47":["High: 16.5 on the B47","Hoch: 16,5 beim B47"],"Plus bas, de l'ordre de 10 à 12":["Lower, around 10 to 12","Niedriger, etwa 10 bis 12"],"Réglage de la charge":["Load control","Lastregelung"],"Par la quantité de gazole injectée":["By the quantity of fuel injected","Über die eingespritzte Kraftstoffmenge"],"Par la quantité de mélange admise":["By the quantity of mixture admitted","Über die angesaugte Gemischmenge"],"Dans les maquettes : choisissez Pompe haute pression, Rampe commune puis Injecteurs pour suivre le circuit.":["<b>In the 3D models:<\/b> pick High-pressure pump, Common rail, then Injectors to follow the circuit.","<b>In den 3D-Modellen:<\/b> Wählen Sie Hochdruckpumpe, Common Rail und dann Injektoren, um dem Kreislauf zu folgen."],"Distribution":["Valve timing","Steuertrieb"],"Synchroniser : arbres à cames et soupapes":["Keeping time: camshafts and valves","Im Takt bleiben: Nockenwellen und Ventile"],"Chaque cylindre a quatre soupapes, deux pour l'admission et deux pour l'échappement. Des cames les poussent par l'intermédiaire de linguets à rouleau, des ressorts les referment. Comme un cycle dure deux tours, les arbres à cames tournent deux fois moins vite que le vilebrequin.":["Each cylinder has four valves, two for intake and two for exhaust. Cams push them open through roller finger followers, and springs close them again. Because a cycle lasts two revolutions, the camshafts turn at half the speed of the crankshaft.","Jeder Zylinder hat vier Ventile, zwei für den Einlass und zwei für den Auslass. Nocken öffnen sie über Rollenschlepphebel, Federn schließen sie wieder. Weil ein Zyklus zwei Umdrehungen dauert, drehen die Nockenwellen halb so schnell wie die Kurbelwelle."],"Sur les B47 et B57, l'entraînement se fait par chaînes, du côté de la boîte de vitesses. Une première chaîne va du vilebrequin à la pompe haute pression, une seconde de la pompe à l'arbre à cames d'admission, qui entraîne à son tour l'arbre d'échappement par un couple de pignons.":["On the B47 and B57, the drive is by chains, on the gearbox side. A first chain runs from the crankshaft to the high-pressure pump, a second one from the pump to the intake camshaft, which in turn drives the exhaust camshaft through a pair of gears.","Bei B47 und B57 erfolgt der Antrieb über Ketten auf der Getriebeseite. Eine erste Kette läuft von der Kurbelwelle zur Hochdruckpumpe, eine zweite von der Pumpe zur Einlassnockenwelle, die ihrerseits die Auslassnockenwelle über ein Zahnradpaar antreibt."],"Ce calage doit rester exact. Sur un diesel, l'espace au point mort haut est si réduit qu'une soupape ouverte au mauvais moment toucherait le piston.":["This timing has to stay exact. In a diesel, the space at top dead centre is so small that a valve open at the wrong moment would hit the piston.","Diese Steuerzeiten müssen genau stimmen. Beim Diesel ist der Raum im oberen Totpunkt so klein, dass ein im falschen Moment geöffnetes Ventil den Kolben berühren würde."],"Dans les maquettes : masquez les périphériques et choisissez Distribution par chaînes, puis Arbres à cames et Linguets à rouleau.":["<b>In the 3D models:<\/b> hide the ancillaries and pick Chain timing drive, then Camshafts and Roller finger followers.","<b>In den 3D-Modellen:<\/b> Blenden Sie die Anbauteile aus und wählen Sie Kettentrieb, dann Nockenwellen und Rollenschlepphebel."],"Plusieurs cylindres : régularité et équilibre":["Several cylinders: smoothness and balance","Mehrere Zylinder: Laufruhe und Massenausgleich"],"Un cylindre seul ne pousse que pendant un quart du cycle. En décalant plusieurs cylindres, on répartit les temps moteurs sur les deux tours. Avec quatre cylindres, une détente commence tous les 180° : elles se suivent sans se chevaucher. Avec six, il en commence une tous les 120° : la moitié du temps, deux cylindres poussent ensemble, et le couple est plus régulier.":["A single cylinder pushes for only a quarter of the cycle. By offsetting several cylinders, the power strokes are spread over the two revolutions. With four cylinders, a power stroke starts every 180°: they follow one another without overlapping. With six, one starts every 120°: half the time, two cylinders push together, and the torque is smoother.","Ein einzelner Zylinder schiebt nur während eines Viertels des Zyklus. Versetzt man mehrere Zylinder gegeneinander, verteilen sich die Arbeitstakte auf die zwei Umdrehungen. Bei vier Zylindern beginnt alle 180° ein Arbeitstakt: Sie folgen aufeinander, ohne sich zu überlappen. Bei sechs beginnt alle 120° einer: Die Hälfte der Zeit schieben zwei Zylinder gleichzeitig, und das Drehmoment verläuft gleichmäßiger."],"Quatre cylindres, ordre 1-3-4-2":["Four cylinders, firing order 1-3-4-2","Vier Zylinder, Zündfolge 1-3-4-2"],"Six cylindres, ordre 1-5-3-6-2-4":["Six cylinders, firing order 1-5-3-6-2-4","Sechs Zylinder, Zündfolge 1-5-3-6-2-4"],"Ce que fait chaque cylindre sur deux tours de vilebrequin. La dernière ligne compte les cylindres en détente au même instant. Le trait vertical suit la coupe animée, qui joue le rôle du cylindre 1.":["What each cylinder does over two crankshaft revolutions. The last row counts the cylinders in their power stroke at the same moment. The vertical line follows the animated cutaway, which plays the part of cylinder 1.","Was jeder Zylinder während zweier Kurbelwellenumdrehungen tut. Die letzte Zeile zählt die Zylinder, die gleichzeitig im Arbeitstakt sind. Die senkrechte Linie folgt dem animierten Schnitt, der die Rolle von Zylinder 1 spielt."],"L'équilibre des masses dépend aussi du nombre de cylindres. Sur un quatre-cylindres en ligne, les pistons montent et descendent par paires et laissent une vibration résiduelle, deux fois par tour. Le B47 la compense avec deux arbres d'équilibrage qui tournent à double régime. Un six-cylindres en ligne s'équilibre de lui-même : le B57 n'en a pas.":["The balance of the moving masses also depends on the number of cylinders. In an inline four, the pistons move up and down in pairs and leave a residual vibration, twice per revolution. The B47 cancels it with two balance shafts turning at twice engine speed. An inline six balances itself: the B57 has none.","Auch der Massenausgleich hängt von der Zylinderzahl ab. Beim Reihenvierzylinder bewegen sich die Kolben paarweise auf und ab und hinterlassen eine Restschwingung, zweimal pro Umdrehung. Der B47 gleicht sie mit zwei Ausgleichswellen aus, die mit doppelter Motordrehzahl laufen. Ein Reihensechszylinder gleicht sich selbst aus: Der B57 hat keine."],"Dans les maquettes : comparez le tableau « Cycle à quatre temps » des deux pages, et cherchez les Arbres d'équilibrage sur le B47.":["<b>In the 3D models:<\/b> compare the “Four-stroke cycle” table on both pages, and look for the Balance shafts on the B47.","<b>In den 3D-Modellen:<\/b> Vergleichen Sie die Tabelle „Viertaktzyklus“ auf beiden Seiten und suchen Sie beim B47 die Ausgleichswellen."],"Huile et eau":["Oil and coolant","Öl und Kühlmittel"],"Tenir dans la durée : graisser et refroidir":["Built to last: lubricating and cooling","Durchhalten: schmieren und kühlen"],"L'huile sépare les pièces en mouvement par un film sous pression. Une pompe l'aspire dans le carter à travers une crépine, la pousse dans le filtre puis dans les canaux du bloc vers les paliers du vilebrequin, les bielles, les arbres à cames et le turbo. Des gicleurs en projettent aussi sous les pistons pour les refroidir. Elle retombe ensuite dans le carter par gravité.":["Oil keeps the moving parts apart with a film under pressure. A pump draws it from the sump through a strainer, pushes it through the filter and then through the galleries of the block to the crankshaft bearings, the con-rods, the camshafts and the turbo. Jets also spray it under the pistons to cool them. It then drains back into the sump by gravity.","Das Öl trennt die bewegten Teile durch einen Film unter Druck. Eine Pumpe saugt es durch ein Sieb aus der Ölwanne an und drückt es durch den Filter und dann durch die Kanäle im Block zu den Kurbelwellenlagern, den Pleueln, den Nockenwellen und dem Turbolader. Spritzdüsen sprühen es außerdem unter die Kolben, um sie zu kühlen. Danach läuft es durch die Schwerkraft in die Ölwanne zurück."],"Le liquide de refroidissement circule autour des cylindres et dans la culasse, poussé par la pompe à eau, puis cède sa chaleur à l'air dans le radiateur. Tant que le moteur est froid, un thermostat court-circuite le radiateur pour atteindre vite la température de fonctionnement.":["The coolant flows around the cylinders and through the cylinder head, pushed by the water pump, then gives its heat up to the air in the radiator. While the engine is cold, a thermostat bypasses the radiator so that working temperature is reached quickly.","Das Kühlmittel strömt, von der Wasserpumpe gefördert, um die Zylinder und durch den Zylinderkopf und gibt seine Wärme dann im Kühler an die Luft ab. Solange der Motor kalt ist, umgeht ein Thermostat den Kühler, damit die Betriebstemperatur schnell erreicht wird."],"Dans les maquettes : écartez les sous-ensembles pour voir la Pompe à huile et à vide et sa crépine dans le carter ; la Pompe à eau est sur la façade avant.":["<b>In the 3D models:<\/b> spread the sub-assemblies to see the Oil and vacuum pump and its strainer in the sump; the Water pump is on the front of the engine.","<b>In den 3D-Modellen:<\/b> Ziehen Sie die Baugruppen auseinander, um die Öl- und Vakuumpumpe mit ihrem Sieb in der Ölwanne zu sehen; die Wasserpumpe sitzt an der Stirnseite des Motors."],"Sortir proprement : l'échappement et la dépollution":["Leaving cleanly: exhaust and aftertreatment","Sauber hinaus: Abgasanlage und Abgasreinigung"],"En quittant le cylindre, les gaz traversent d'abord la turbine du turbo, qui leur prend une partie de leur énergie. Ils passent ensuite dans les organes de dépollution, placés au plus près du moteur pour chauffer vite. Un catalyseur traite les gaz nocifs ; un filtre à particules retient les suies, puis les brûle lors de régénérations périodiques.":["On leaving the cylinder, the gases first pass through the turbine of the turbo, which takes part of their energy. They then go through the aftertreatment units, placed as close to the engine as possible so that they heat up quickly. A catalytic converter treats the harmful gases; a particulate filter traps the soot, then burns it off during periodic regenerations.","Nach dem Zylinder strömen die Gase zuerst durch die Turbine des Turboladers, die ihnen einen Teil ihrer Energie entzieht. Danach durchlaufen sie die Abgasreinigung, die möglichst nah am Motor sitzt, um schnell warm zu werden. Ein Katalysator wandelt die Schadgase um; ein Partikelfilter hält den Ruß zurück und verbrennt ihn bei regelmäßigen Regenerationen."],"Les oxydes d'azote se forment quand la combustion est très chaude. Pour en produire moins, la vanne EGR renvoie une part de gaz d'échappement refroidis vers l'admission : ils diluent l'air et abaissent la température de combustion. Selon les versions, un catalyseur à accumulation ou une injection d'AdBlue traite ce qui reste.":["Nitrogen oxides form when combustion is very hot. To produce less of them, the EGR valve sends a share of cooled exhaust gas back to the intake: it dilutes the air and lowers the combustion temperature. Depending on the version, a storage catalyst or AdBlue injection deals with what is left.","Stickoxide entstehen, wenn die Verbrennung sehr heiß ist. Damit weniger davon entstehen, führt das AGR-Ventil einen Teil der gekühlten Abgase zum Einlass zurück: Sie verdünnen die Luft und senken die Verbrennungstemperatur. Je nach Version behandelt ein Speicherkatalysator oder eine AdBlue-Einspritzung den Rest."],"Dans les maquettes : choisissez Collecteur d'échappement, Turbocompresseur, Dépollution et Recirculation des gaz.":["<b>In the 3D models:<\/b> pick Exhaust manifold, Turbocharger, Aftertreatment and Exhaust gas recirculation.","<b>In den 3D-Modellen:<\/b> Wählen Sie Abgaskrümmer, Turbolader, Abgasreinigung und Abgasrückführung."],"Couple et puissance":["Torque and power","Drehmoment und Leistung"],"Ce qui arrive aux roues":["What reaches the wheels","Was an den Rädern ankommt"],"Le couple mesure la force de rotation au vilebrequin ; la puissance, le travail fourni par seconde. Les deux sont liés par le régime : la puissance est le produit du couple par la vitesse de rotation.":["Torque measures the turning force at the crankshaft; power, the work delivered per second. The two are linked by engine speed: power is torque multiplied by rotational speed.","Das Drehmoment misst die Drehkraft an der Kurbelwelle, die Leistung die pro Sekunde verrichtete Arbeit. Beide hängen über die Drehzahl zusammen: Leistung ist Drehmoment mal Drehzahl."],"Un diesel turbo donne son couple maximal très tôt, puis ce couple baisse à haut régime alors que la puissance continue de monter. Le B47 affiche ainsi 400 Nm dès 1 750 tr/min, mais atteint ses 140 kW à 4 000 tr/min, où il ne lui reste qu'environ 334 Nm.":["A turbo diesel gives its maximum torque very early, then that torque falls at high engine speed while power keeps rising. The B47 thus delivers 400 Nm from 1,750 rpm, but reaches its 140 kW at 4,000 rpm, where only about 334 Nm is left.","Ein Turbodiesel liefert sein maximales Drehmoment sehr früh; bei hoher Drehzahl sinkt es, während die Leistung weiter steigt. So bringt der B47 schon ab 1.750 U/min 400 Nm, erreicht seine 140 kW aber erst bei 4.000 U/min, wo ihm nur noch etwa 334 Nm bleiben."],"puissance (kW) = couple (Nm) × régime (tr/min) ÷ 9 549":["power (kW) = torque (Nm) × speed (rpm) ÷ 9549","Leistung (kW) = Drehmoment (Nm) × Drehzahl (U/min) ÷ 9549"],"Couple":["Torque","Drehmoment"],"Régime":["Engine speed","Drehzahl"],"B47 au couple maximal":["B47 at peak torque","B47 bei maximalem Drehmoment"],"B47 à la puissance maximale":["B47 at peak power","B47 bei maximaler Leistung"],"B57 au couple maximal":["B57 at peak torque","B57 bei maximalem Drehmoment"],"B57 à la puissance maximale":["B57 at peak power","B57 bei maximaler Leistung"],"Déplacez les curseurs ou choisissez un point de fonctionnement. Les couples à la puissance maximale sont déduits de la formule, arrondis à 5 Nm.":["Move the sliders or choose an operating point. The torque values at peak power are derived from the formula, rounded to 5 Nm.","Bewegen Sie die Regler oder wählen Sie einen Betriebspunkt. Die Drehmomente bei maximaler Leistung sind aus der Formel abgeleitet und auf 5 Nm gerundet."],"Entre le vilebrequin et les roues, le volant moteur lisse les à-coups des combustions, l'embrayage ou le convertisseur permet de désaccoupler le moteur, et la boîte de vitesses choisit le rapport qui le garde dans sa plage utile.":["Between the crankshaft and the wheels, the flywheel smooths out the pulses of combustion, the clutch or torque converter lets the engine be disconnected, and the gearbox picks the ratio that keeps it in its useful range.","Zwischen Kurbelwelle und Rädern glättet das Schwungrad die Stöße der Verbrennungen, Kupplung oder Drehmomentwandler trennen den Motor vom Antrieb, und das Getriebe wählt die Übersetzung, die ihn in seinem nutzbaren Drehzahlbereich hält."],"Voir tout cela tourner":["See it all turning","Das Ganze in Bewegung sehen"],"B47D20, quatre cylindres":["B47D20, four cylinders","B47D20, vier Zylinder"],"1 995 cm³ · 140 kW · 400 Nm · ordre 1-3-4-2":["1,995 cm³ · 140 kW · 400 Nm · firing order 1-3-4-2","1.995 cm³ · 140 kW · 400 Nm · Zündfolge 1-3-4-2"],"Le 2,0 l de la 320d. À regarder pour ses deux arbres d'équilibrage et sa distribution côté boîte.":["The 2.0-litre of the 320d. Worth a look for its two balance shafts and its timing drive on the gearbox side.","Der 2,0-Liter des 320d. Sehenswert wegen seiner zwei Ausgleichswellen und des Steuertriebs auf der Getriebeseite."],"Ouvrir la maquette du B47":["Open the B47 model","B47-Modell öffnen"],"B57D30, six cylindres":["B57D30, six cylinders","B57D30, sechs Zylinder"],"2 993 cm³ · 195 kW · 620 Nm · ordre 1-5-3-6-2-4":["2,993 cm³ · 195 kW · 620 Nm · firing order 1-5-3-6-2-4","2.993 cm³ · 195 kW · 620 Nm · Zündfolge 1-5-3-6-2-4"],"Le 3,0 l des 530d et 730d. Même cylindre, deux de plus, et un vilebrequin calé à 120° qui s'équilibre seul.":["The 3.0-litre of the 530d and 730d. Same cylinder, two more of them, and a crankshaft with throws at 120° that balances itself.","Der 3,0-Liter aus 530d und 730d. Gleicher Zylinder, zwei mehr davon, und eine Kurbelwelle mit um 120° versetzten Kröpfungen, die sich selbst ausgleicht."],"Ouvrir la maquette du B57":["Open the B57 model","B57-Modell öffnen"],"Petit lexique":["Short glossary","Kleines Glossar"],"Alésage":["Bore","Bohrung"],"Diamètre intérieur du cylindre.":["Inner diameter of the cylinder.","Innendurchmesser des Zylinders."],"Course":["Stroke","Hub"],"Distance parcourue par le piston entre ses deux positions extrêmes.":["Distance travelled by the piston between its two end positions.","Weg des Kolbens zwischen seinen beiden Endlagen."],"Point mort haut":["Top dead centre","Oberer Totpunkt"],"Position la plus haute du piston, là où le volume est le plus petit.":["Highest position of the piston, where the volume is smallest.","Höchste Stellung des Kolbens, in der das Volumen am kleinsten ist."],"Volume du cylindre piston en bas, divisé par le volume piston en haut.":["Cylinder volume with the piston at the bottom, divided by the volume with the piston at the top.","Zylindervolumen bei Kolben unten, geteilt durch das Volumen bei Kolben oben."],"Maneton":["Crankpin","Hubzapfen"],"Portée excentrée du vilebrequin sur laquelle tourne la bielle.":["Offset journal of the crankshaft on which the con-rod turns.","Versetzter Zapfen der Kurbelwelle, auf dem das Pleuel läuft."],"Tourillon":["Main journal","Hauptlagerzapfen"],"Portée du vilebrequin dans l'axe de rotation, tenue par un palier.":["Journal of the crankshaft on the axis of rotation, held by a bearing.","Zapfen der Kurbelwelle in der Drehachse, der in einem Lager läuft."],"Linguet":["Finger follower","Schlepphebel"],"Petit levier entre la came et la soupape.":["Small lever between the cam and the valve.","Kleiner Hebel zwischen Nocken und Ventil."],"Réserve de carburant sous haute pression, partagée par tous les injecteurs.":["Reservoir of fuel under high pressure, shared by all the injectors.","Kraftstoffspeicher unter Hochdruck, den sich alle Injektoren teilen."],"Géométrie variable":["Variable geometry","Variable Geometrie"],"Ailettes orientables à l'entrée de la turbine, pour adapter le turbo au régime.":["Adjustable vanes at the turbine inlet, to match the turbo to engine speed.","Verstellbare Leitschaufeln am Turbineneintritt, die den Turbolader an die Drehzahl anpassen."],"EGR":["EGR","AGR"],"Recirculation d'une part des gaz d'échappement vers l'admission.":["Recirculation of part of the exhaust gases to the intake.","Rückführung eines Teils der Abgase zum Einlass."],"Les chiffres des B47 et B57 viennent des fiches BMW et des sources détaillées dans chaque maquette. Les schémas de cette page sont des schémas de principe, pas des plans.":["The B47 and B57 figures come from BMW data sheets and from the sources listed in each 3D model. The diagrams on this page show principles, not plans.","Die Zahlen zu B47 und B57 stammen aus BMW-Datenblättern und den Quellen, die in jedem 3D-Modell aufgeführt sind. Die Schaubilder dieser Seite sind Prinzipskizzen, keine Konstruktionszeichnungen."],"Échappement (chapitre)":["Exhaust","Abgas"],"Vue de la transmission, du moteur aux roues":["Drivetrain view, from engine to wheels","Antriebsstrang, vom Motor bis zum Rad"],"Dans la vue de la transmission : choisissez un régime et un rapport, puis comparez les vitesses du moteur, de l'arbre de transmission et des roues. Passez en xDrive pour voir l'arbre avant.":["<b>In the drivetrain view:<\/b> choose an engine speed and a gear, then compare the speeds of the engine, the propeller shaft and the wheels. Switch to xDrive to see the front shaft.","<b>In der Antriebsstrang-Ansicht:<\/b> Wählen Sie eine Drehzahl und einen Gang, und vergleichen Sie dann die Drehzahlen von Motor, Gelenkwelle und Rädern. Schalten Sie auf xDrive, um die vordere Welle zu sehen."],"Transmission, du moteur aux roues":["Drivetrain, from engine to wheels","Antriebsstrang, vom Motor bis zum Rad"],"8 rapports · pont 2,813 · propulsion ou xDrive":["8 gears · final drive 2.813 · rear-wheel drive or xDrive","8 Gänge · Achsübersetzung 2,813 · Hinterradantrieb oder xDrive"],"Le B47 entraîne la boîte automatique, l'arbre de transmission, le pont et les roues, dans un gabarit de berline aux cotes de la F30. À regarder pour lire la vitesse à chaque étage.":["The B47 drives the automatic gearbox, the propeller shaft, the final drive and the wheels, inside a generic saloon outline with the F30's dimensions. Worth a look to read the speed at each stage.","Der B47 treibt Automatikgetriebe, Gelenkwelle, Achsgetriebe und Räder an, in einer generischen Limousinenhülle mit den Maßen des F30. Sehenswert, um die Drehzahl an jeder Stufe abzulesen."],"Ouvrir la vue de la transmission":["Open the drivetrain view","Antriebsstrang-Ansicht öffnen"],"Site non officiel, sans lien avec BMW AG. Les noms de marque et de modèle ne servent qu'à désigner les moteurs et la voiture décrits.":["Unofficial site, not affiliated with BMW AG. Brand and model names are used only to identify the engines and the car described.","Inoffizielle Seite, ohne Verbindung zur BMW AG. Marken- und Modellnamen dienen nur dazu, die beschriebenen Motoren und das Fahrzeug zu bezeichnen."]},"a":{"Langue":["Language","Sprache"],"Coupe animée d'un cylindre diesel : le piston, la bielle et le vilebrequin tournent pendant que les deux soupapes et l'injecteur suivent les quatre temps du cycle":["Animated cutaway of a diesel cylinder: the piston, connecting rod and crankshaft turn while the two valves and the injector follow the four strokes of the cycle","Animierter Schnitt durch einen Dieselzylinder: Kolben, Pleuel und Kurbelwelle bewegen sich, während die beiden Ventile und der Injektor den vier Takten des Zyklus folgen"],"Angle du vilebrequin sur un cycle":["Crankshaft angle over one cycle","Kurbelwinkel über einen Zyklus"],"Chapitres":["Chapters","Kapitel"],"Chaîne de l'énergie : l'air et le gazole brûlent dans le cylindre, la pression pousse le piston, la bielle fait tourner le vilebrequin, la boîte entraîne les roues ; de la chaleur se perd à chaque étape":["Energy chain: air and diesel fuel burn in the cylinder, the pressure pushes the piston, the connecting rod turns the crankshaft, the gearbox drives the wheels; heat is lost at every step","Energiekette: Luft und Diesel verbrennen im Zylinder, der Druck schiebt den Kolben, das Pleuel dreht die Kurbelwelle, das Getriebe treibt die Räder an; bei jedem Schritt geht Wärme verloren"],"Allure de la pression dans le cylindre sur un cycle : faible à l'admission, montée pendant la compression, pic juste après le point mort haut, puis chute pendant la détente et l'échappement":["Shape of the cylinder pressure over one cycle: low during intake, rising during compression, peaking just after top dead centre, then falling during the power and exhaust strokes","Verlauf des Zylinderdrucks über einen Zyklus: niedrig beim Ansaugen, Anstieg beim Verdichten, Spitze kurz nach dem oberen Totpunkt, dann Abfall im Arbeits- und im Ausstoßtakt"],"Circuit des gaz : l'air passe par le filtre, le compresseur, l'échangeur et le collecteur d'admission jusqu'aux cylindres ; les gaz brûlés passent par le collecteur d'échappement, la turbine puis la dépollution ; turbine et compresseur partagent le même arbre, et la vanne EGR renvoie une part des gaz vers l'admission":["Gas circuit: air passes through the filter, the compressor, the intercooler and the intake manifold to the cylinders; burnt gases pass through the exhaust manifold, the turbine and then the aftertreatment; turbine and compressor share one shaft, and the EGR valve sends part of the gases back to the intake","Gaskreislauf: Die Luft strömt durch Filter, Verdichter, Ladeluftkühler und Ansaugkrümmer zu den Zylindern; die Abgase strömen durch Abgaskrümmer, Turbine und dann die Abgasreinigung; Turbine und Verdichter sitzen auf einer Welle, und das AGR-Ventil führt einen Teil der Abgase zum Einlass zurück"],"Circuit du gazole : du réservoir au filtre, à la pompe haute pression, à la rampe commune puis aux injecteurs, avec un retour vers le réservoir":["Fuel circuit: from the tank to the filter, the high-pressure pump, the common rail and then the injectors, with a return line to the tank","Kraftstoffkreislauf: vom Tank zum Filter, zur Hochdruckpumpe, zum Common Rail und dann zu den Injektoren, mit einem Rücklauf zum Tank"],"Temps de chaque cylindre du quatre-cylindres sur deux tours : une seule détente à la fois":["Strokes of each cylinder of the four-cylinder over two revolutions: only one power stroke at a time","Takte jedes Zylinders des Vierzylinders über zwei Umdrehungen: immer nur ein Arbeitstakt gleichzeitig"],"Temps de chaque cylindre du six-cylindres sur deux tours : une ou deux détentes à la fois":["Strokes of each cylinder of the six-cylinder over two revolutions: one or two power strokes at a time","Takte jedes Zylinders des Sechszylinders über zwei Umdrehungen: ein oder zwei Arbeitstakte gleichzeitig"]}};
+  const LANGS = ['fr', 'en', 'de'];
+  const SEL = 'h1,h2,h3,p,figcaption,dt,dd,th,td,label,.eyebrow,.mark span,.formula,.kl,#steps li,#nav a,.links a,.card a,.presets button,svg text';
+  const UI = {
+    fr: { loc: 'fr-FR', title: 'Moteur thermique, pas à pas', play: 'Lecture', pause: 'Pause', cyl: 'Cyl. ', det: 'Détentes', per: ' cm³ par cylindre', rpm: ' tr/min', hp: v => 'soit ' + v + ' ch',
+      st: [['Admission', 'La soupape d\'admission est ouverte : le piston descend et le cylindre se remplit d\'air.'],
+        ['Compression', 'Soupapes fermées : le piston remonte et comprime l\'air, qui s\'échauffe.'],
+        ['Combustion et détente', 'Le gazole injecté s\'enflamme : les gaz repoussent le piston. C\'est le temps moteur.'],
+        ['Échappement', 'La soupape d\'échappement est ouverte : le piston chasse les gaz brûlés.']] },
+    en: { loc: 'en-GB', title: 'Combustion engine, step by step', play: 'Play', pause: 'Pause', cyl: 'Cyl. ', det: 'Power', per: ' cm³ per cylinder', rpm: ' rpm', hp: v => 'or ' + v + ' metric hp',
+      st: [['Intake', 'The intake valve is open: the piston moves down and the cylinder fills with air.'],
+        ['Compression', 'Valves closed: the piston moves up and compresses the air, which heats up.'],
+        ['Combustion and expansion', 'The injected diesel ignites: the gases push the piston down. This is the power stroke.'],
+        ['Exhaust', 'The exhaust valve is open: the piston pushes the burnt gases out.']] },
+    de: { loc: 'de-DE', title: 'Der Verbrennungsmotor, Schritt für Schritt', play: 'Start', pause: 'Pause', cyl: 'Zyl. ', det: 'Arbeit', per: ' cm³ je Zylinder', rpm: ' U/min', hp: v => 'entspricht ' + v + ' PS',
+      st: [['Ansaugen', 'Das Einlassventil ist offen: Der Kolben geht nach unten, der Zylinder füllt sich mit Luft.'],
+        ['Verdichten', 'Ventile geschlossen: Der Kolben geht nach oben und verdichtet die Luft, die sich dabei erhitzt.'],
+        ['Verbrennen und Arbeiten', 'Der eingespritzte Diesel entzündet sich: Die Gase drücken den Kolben nach unten. Das ist der Arbeitstakt.'],
+        ['Ausstoßen', 'Das Auslassventil ist offen: Der Kolben schiebt die verbrannten Gase hinaus.']] }
+  };
+  const U = () => UI[lang];
+  const norm = s => s.replace(/\s+/g, ' ').trim();
+  const nodes = [].filter.call(document.querySelectorAll(SEL), el => norm(el.textContent)).map(el => ({ el: el, fr: el.innerHTML, cur: el.innerHTML, k: el.getAttribute('data-k') || norm(el.textContent) }));
+  const attrs = [].map.call(document.querySelectorAll('[aria-label]'), el => ({ el: el, fr: el.getAttribute('aria-label') }));
+  const langBtns = [].slice.call(document.querySelectorAll('.lang button'));
+  function translate() {
+    const i = LANGS.indexOf(lang) - 1;
+    nodes.forEach(n => {
+      const t = i < 0 ? null : (I18N.t[n.k] || [])[i], h = t == null ? n.fr : t;
+      if (n.cur === h) return;
+      n.cur = h; if (h.indexOf('<') < 0 && h.indexOf('&') < 0) n.el.textContent = h; else n.el.innerHTML = h;
+    });
+    attrs.forEach(a => { const t = i < 0 ? null : (I18N.a[norm(a.fr)] || [])[i]; a.el.setAttribute('aria-label', t == null ? a.fr : t); });
+    document.documentElement.lang = lang; document.title = U().title;
+    langBtns.forEach(b => b.setAttribute('aria-pressed', b.dataset.lang === lang));
+  }
+  const fmt = (v, d) => v.toLocaleString(U().loc, { minimumFractionDigits: d, maximumFractionDigits: d });
+
+  // ── Coupe animée : un cycle de 720°, 0° = début de l'admission ──
+  // teinte des gaz selon l'angle, interpolée pour éviter tout éclair brusque
+  const KEYS = [[0, [120, 175, 225], .3], [180, [120, 175, 225], .42], [350, [70, 120, 200], .85], [362, [70, 120, 200], .85], [384, [240, 140, 50], .95], [460, [225, 165, 80], .7], [540, [150, 150, 150], .5], [700, [150, 150, 150], .3], [720, [120, 175, 225], .3]];
+  function gas(a) {
+    for (let i = 1; i < KEYS.length; i++) if (a <= KEYS[i][0]) {
+      const A = KEYS[i - 1], B = KEYS[i], t = (a - A[0]) / (B[0] - A[0]);
+      return ['rgb(' + A[1].map((v, k) => Math.round(v + (B[1][k] - v) * t)).join(',') + ')', A[2] + (B[2] - A[2]) * t];
+    }
+    return ['rgb(120,175,225)', .3];
+  }
+  const lift = (a, a0, a1) => a > a0 && a < a1 ? 12 * Math.pow(Math.sin(Math.PI * (a - a0) / (a1 - a0)), 2) : 0;
+  function pinY(th) { const s = R * Math.sin(th); return CY - R * Math.cos(th) - Math.sqrt(L * L - s * s); }
+  const steps = Array.prototype.slice.call(document.querySelectorAll('#steps li'));
+  function drawCyl() {
+    const th = ang * Math.PI / 180, py = pinY(th), px = CX + R * Math.sin(th), pc = CY - R * Math.cos(th), g = gas(ang);
+    $('pis').setAttribute('transform', 'translate(0 ' + (py - 157).toFixed(2) + ')');
+    $('gas').setAttribute('height', Math.max(0, py - 44 - 106).toFixed(2)); $('gas').setAttribute('fill', g[0]); $('gas').setAttribute('fill-opacity', g[1].toFixed(2));
+    $('rod').setAttribute('y1', py.toFixed(2)); $('rod').setAttribute('x2', px.toFixed(2)); $('rod').setAttribute('y2', pc.toFixed(2));
+    $('big').setAttribute('cx', px.toFixed(2)); $('big').setAttribute('cy', pc.toFixed(2));
+    $('crk').setAttribute('transform', 'translate(' + CX + ' ' + CY + ') rotate(' + ang.toFixed(1) + ')');
+    const la = lift(ang < 350 ? ang + 720 : ang, 706, 920), le = lift(ang < 20 ? ang + 720 : ang, 520, 734);
+    $('valA').setAttribute('transform', 'translate(0 ' + la.toFixed(2) + ')'); $('valE').setAttribute('transform', 'translate(0 ' + le.toFixed(2) + ')');
+    $('portA').setAttribute('stroke-opacity', (.25 + .6 * la / 12).toFixed(2)); $('portE').setAttribute('stroke-opacity', (.25 + .6 * le / 12).toFixed(2));
+    $('spray').setAttribute('opacity', (ang > 350 && ang < 378 ? Math.sin(Math.PI * (ang - 350) / 28) : 0).toFixed(2));
+    const k = Math.min(3, Math.floor(ang / 180));
+    if (k !== shown) { shown = k; $('stroke').textContent = U().st[k][0]; $('strokeTxt').textContent = U().st[k][1]; steps.forEach((li, i) => li.setAttribute('aria-current', i === k)); }
+    $('angv').textContent = Math.round(ang) + '°';
+  }
+
+  // ── Allure de la pression : compression et détente polytropiques, raccordées autour du point mort haut ──
+  const EPS = 16.5;
+  function vol(a) { const th = a * Math.PI / 180, s = R * Math.sin(th); return 1 / (EPS - 1) + (R * (1 - Math.cos(th)) + L - Math.sqrt(L * L - s * s)) / (2 * R); }
+  const VMAX = vol(180), VC = vol(0), KX = 1.9 * Math.pow(EPS, 1.35), P540 = KX * Math.pow(VC / VMAX, 1.3);
+  function pres(a) {
+    if (a < 180) return 1;
+    const v = vol(a), comp = Math.pow(VMAX / v, 1.35), exp = KX * Math.pow(VC / v, 1.3);
+    if (a < 352) return comp;
+    if (a < 372) { const t = (a - 352) / 20; return comp + (exp - comp) * t * t * (3 - 2 * t); }
+    if (a < 540) return exp;
+    return 1 + (P540 - 1) * Math.exp(-(a - 540) / 22);
+  }
+  let pmax = 0; for (let a = 0; a <= 720; a += 1) pmax = Math.max(pmax, pres(a));
+  const X = a => 40 + a / 720 * 660, Y = p => 166 - p / pmax * 140;
+  (function () { let d = ''; for (let a = 0; a <= 720; a += 2) d += (a ? 'L' : 'M') + X(a).toFixed(1) + ' ' + Y(pres(a)).toFixed(1); $('pvPath').setAttribute('d', d); })();
+  function drawCurve() { const x = X(ang).toFixed(1); $('pvLine').setAttribute('x1', x); $('pvLine').setAttribute('x2', x); $('pvDot').setAttribute('cx', x); $('pvDot').setAttribute('cy', Y(pres(ang)).toFixed(1)); }
+
+  // ── Ordre d'allumage : ce que fait chaque cylindre sur deux tours ──
+  const X0 = 62, W = 640, RH = 20, CLS = ['t-det', 't-ech', 't-adm', 't-com'], F4 = [0, 540, 180, 360], F6 = [0, 480, 240, 600, 120, 360];
+  function timeline(id, fire) {
+    const n = fire.length, H = n * RH + 66, x = a => X0 + a / 720 * W; let h = '';
+    fire.forEach((f, i) => {
+      const y = 6 + i * RH; h += '<text x="0" y="' + (y + 13) + '">' + U().cyl + (i + 1) + '</text>';
+      for (let k = 0; k < 4; k++) {
+        const a0 = (f + 180 * k) % 720;
+        (a0 + 180 <= 720 ? [[a0, 180]] : [[a0, 720 - a0], [0, a0 + 180 - 720]]).forEach(s => { h += '<rect class="' + CLS[k] + '" x="' + (x(s[0]) + .5).toFixed(1) + '" y="' + y + '" width="' + (s[1] / 720 * W - 1).toFixed(1) + '" height="' + (RH - 4) + '" rx="2"/>'; });
+      }
+    });
+    const yb = 6 + n * RH + 6; h += '<text x="0" y="' + (yb + 13) + '">' + U().det + '</text>';
+    for (let a = 0; a < 720; a += 60) { const c = fire.filter(f => ((a + 30 - f) % 720 + 720) % 720 < 180).length; h += '<rect class="t-det" x="' + (x(a) + .5).toFixed(1) + '" y="' + (yb + (2 - c) * 8) + '" width="' + (W / 12 - 1).toFixed(1) + '" height="' + (c * 8) + '"/>'; }
+    [0, 180, 360, 540, 720].forEach(a => { h += '<text x="' + x(a) + '" y="' + (yb + 34) + '" text-anchor="' + (a === 0 ? 'start' : a === 720 ? 'end' : 'middle') + '">' + a + '°</text>'; });
+    h += '<line id="' + id + 'm" y1="2" y2="' + (yb + 18) + '" stroke="currentColor" stroke-width="1.5" stroke-dasharray="3 3"/>';
+    const svg = $(id); svg.setAttribute('viewBox', '0 0 720 ' + H); svg.innerHTML = h;
+  }
+  function drawMarks() { const x = (X0 + ((ang + 360) % 720) / 720 * W).toFixed(1); ['tl4m', 'tl6m'].forEach(id => { $(id).setAttribute('x1', x); $(id).setAttribute('x2', x); }); }
+
+  // ── Cylindrée ──
+  const unit = Math.PI / 4 * 8.4 * 8.4 * 9.0;
+  function table() { [[4, '4'], [6, '6']].forEach(q => { $('vu' + q[1]).textContent = fmt(unit, 1) + ' cm³'; $('vt' + q[1]).textContent = fmt(unit * q[0], 0) + ' cm³'; $('vc' + q[1]).textContent = fmt(unit / (EPS - 1), 0) + U().per; }); }
+
+  // ── Couple et puissance ──
+  function power() {
+    const c = +$('pcC').value, n = +$('pcN').value, kw = c * n / 9549;
+    $('pcCv').textContent = fmt(c, 0) + ' Nm'; $('pcNv').textContent = fmt(n, 0) + U().rpm;
+    $('pcOut').innerHTML = fmt(kw, 0) + ' kW<small>' + U().hp(fmt(kw * 1.3596, 0)) + '</small>';
+  }
+  $('pcC').addEventListener('input', power); $('pcN').addEventListener('input', power);
+  Array.prototype.forEach.call(document.querySelectorAll('.presets button'), b => b.addEventListener('click', () => { $('pcC').value = b.dataset.c; $('pcN').value = b.dataset.n; power(); }));
+
+  function draw() { drawCyl(); drawCurve(); drawMarks(); }
+  function setPlay(p) { playing = p; $('play').setAttribute('aria-pressed', p); $('play').textContent = p ? U().pause : U().play; if (p) { last = 0; requestAnimationFrame(tick); } }
+  function tick(t) {
+    if (!playing) return;
+    if (last) ang = (ang + Math.min(60, t - last) * .08) % 720;      // un cycle complet en 9 secondes
+    last = t; $('ang').value = Math.round(ang); draw(); requestAnimationFrame(tick);
+  }
+  $('play').addEventListener('click', () => setPlay(!playing));
+  $('ang').addEventListener('input', e => { if (playing) setPlay(false); ang = Math.min(719.9, +e.target.value); draw(); });
+
+  // tout ce qui dépend de la langue est refait ici : textes fixes, schémas générés, nombres
+  function setLang(l, save) {
+    lang = l; translate();
+    if (save) try { localStorage.setItem('moteur-langue', l); } catch (e) { /* stockage indisponible : le choix vaut pour cette visite */ }
+    document.querySelectorAll('a[data-model]').forEach(a => { a.href = a.getAttribute('href').split('?')[0] + (l === 'fr' ? '' : '?lang=' + l); });
+    if (save) try { history.replaceState(null, '', location.pathname + (l === 'fr' ? '' : '?lang=' + l) + location.hash); } catch (e) { /* adresse inchangée */ }
+    shown = -1; timeline('tl4', F4); timeline('tl6', F6); table(); power();
+    $('play').textContent = playing ? U().pause : U().play; draw();
+  }
+  langBtns.forEach(b => b.addEventListener('click', () => setLang(b.dataset.lang, true)));
+  let first = document.documentElement.getAttribute('data-fixed-lang');      // page publiée dans une seule langue : pas de bascule
+  if (!first) first = (location.search.match(/[?&]lang=(fr|en|de)\b/) || [])[1];
+  if (!first) try { first = localStorage.getItem('moteur-langue'); } catch (e) { /* idem */ }
+  if (LANGS.indexOf(first) < 0) first = (navigator.languages || [navigator.language || 'fr']).map(x => String(x).slice(0, 2).toLowerCase()).filter(x => LANGS.indexOf(x) >= 0)[0] || 'en';
+  setLang(first, false); setPlay(playing);
+})();
+</script>
+</body>
+</html>
