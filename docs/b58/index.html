@@ -1,0 +1,957 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Moteur B58B30 en 3D</title>
+<link rel="stylesheet" href="../fonts/fonts.css">
+<style>
+/* Plan : une scène 3D plein cadre à gauche, un panneau de commandes à droite (sous la scène sur téléphone). */
+:root{--bg:#e9edf1;--panel:#f7f9fb;--ink:#17212b;--muted:#5b6875;--line:#cdd5dd;--accent:#0066B1;--pick:#b9480f;--chip:#dfe5eb;
+ --display:"Barlow Condensed","Arial Narrow",sans-serif;--body:"IBM Plex Sans",system-ui,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#10151a;--panel:#171d24;--ink:#e6ebf0;--muted:#94a1ae;--line:#2b3540;--accent:#4a9fdd;--pick:#f08a4b;--chip:#232c36}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#10151a;--panel:#171d24;--ink:#e6ebf0;--muted:#94a1ae;--line:#2b3540;--accent:#4a9fdd;--pick:#f08a4b;--chip:#232c36}
+html{-webkit-text-size-adjust:100%}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:400 14px/1.5 var(--body);display:flex;overflow:hidden}
+h1,h2{font-family:var(--display);font-weight:600;margin:0;text-wrap:balance;letter-spacing:.01em}
+button,select,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media (max-width:820px){body{flex-direction:column;overflow:auto}}
+.ptop{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:-12px}
+.ptop .lang{margin:0 0 0 auto}
+#back{font-size:13px;color:var(--accent);text-decoration:none}
+#back:hover{text-decoration:underline}
+</style>
+</head>
+<body>
+
+<style>
+#stage{position:relative;flex:1 1 auto;min-width:0;min-height:0}
+#stage canvas{display:block;width:100%;height:100%;touch-action:none}
+#hud{position:absolute;left:16px;top:14px;right:16px;display:flex;justify-content:space-between;gap:12px;pointer-events:none;flex-wrap:wrap}
+#hud h1{font-size:30px;line-height:1.05}
+#hud p{margin:2px 0 0;color:var(--muted);font-size:13px}
+#live{font-variant-numeric:tabular-nums;text-align:right;color:var(--muted);font-size:13px}
+#live b{color:var(--ink);font-weight:600}
+#hint{position:absolute;left:16px;bottom:12px;color:var(--muted);font-size:12px;pointer-events:none}
+#err{position:absolute;inset:0;display:none;align-items:center;justify-content:center;padding:24px;text-align:center;color:var(--muted)}
+@media (max-width:820px){#stage{flex:none;height:58vh;min-height:320px}#hud h1{font-size:24px}}
+@media (max-width:520px){#live{display:none}#hud h1{font-size:21px}#hud p{font-size:12px}}
+</style>
+<main id="stage" aria-label="Maquette 3D du moteur">
+  <div id="hud">
+    <div><h1>B58B30 · 3,0 l essence</h1><p>BMW 340i F30, à partir de 2015</p></div>
+    <div id="live" aria-live="off"><div>Vilebrequin <b id="ang"></b></div><div>Combustion cyl. <b id="fire"></b></div></div>
+  </div>
+  <div id="hint">Glisser pour tourner · molette pour zoomer · cliquer une pièce</div>
+  <div id="err">La bibliothèque 3D n'a pas pu se charger. Rechargez la page.</div>
+</main>
+
+<style>
+#panel{flex:0 0 350px;background:var(--panel);border-left:1px solid var(--line);overflow:auto;padding:18px 18px 28px;display:flex;flex-direction:column;gap:20px;box-sizing:border-box}
+#panel h2{font-size:19px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-bottom:8px}
+.lang{display:flex;flex:0 0 auto;align-self:flex-end;border:1px solid var(--line);border-radius:999px;overflow:hidden;background:var(--bg);margin-bottom:-12px}
+.lang button{background:transparent;border:0;margin:0;padding:5px 10px;font:600 13px/1 var(--display);letter-spacing:.06em;color:var(--muted);cursor:pointer;touch-action:manipulation}
+.lang button[aria-pressed=true]{background:var(--accent);color:var(--panel)}
+.lang button:focus-visible{outline-offset:-3px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:8px 0}
+.row label{flex:0 0 auto}
+.row input[type=range]{flex:1 1 auto;min-width:0;accent-color:var(--accent)}
+.row output{flex:0 0 76px;text-align:right;font-variant-numeric:tabular-nums}
+.row select,.btn{background:var(--chip);border:1px solid var(--line);border-radius:6px;padding:5px 10px;cursor:pointer}
+.btn[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--panel)}
+.note{color:var(--muted);font-size:12px;margin:4px 0 0}
+#cyc{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+#cyc td{padding:4px 0;border-top:1px solid var(--line)}
+#cyc td:last-child{text-align:right}
+#cyc tr.on td:last-child{color:var(--accent);font-weight:600}
+#info{border:1px solid var(--line);border-left:3px solid var(--pick);border-radius:4px;padding:10px 12px;background:var(--bg)}
+#info strong{display:block;font-family:var(--display);font-size:20px;font-weight:600}
+#info p{margin:4px 0 0}
+#parts{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+#parts button{background:var(--chip);border:1px solid var(--line);border-radius:999px;padding:2px 10px;font-size:12px;cursor:pointer}
+#parts button[aria-pressed=true]{border-color:var(--pick);color:var(--pick)}
+#specs{width:100%;border-collapse:collapse}
+#specs td{padding:5px 0;border-top:1px solid var(--line);vertical-align:top}
+#specs td:nth-child(2){text-align:right;font-variant-numeric:tabular-nums;padding-left:8px}
+.tag{display:inline-block;font-size:10px;letter-spacing:.04em;text-transform:uppercase;border-radius:3px;padding:0 5px;margin-left:6px;background:var(--chip);color:var(--muted);white-space:nowrap}
+.tag.o{color:var(--accent)}
+@media (max-width:820px){#panel{flex:none;border-left:0;border-top:1px solid var(--line);overflow:visible}}
+@media (pointer:coarse){.lang button{padding:9px 13px}.row select,.btn{padding:9px 14px;touch-action:manipulation}#parts button{padding:7px 12px;font-size:13px;touch-action:manipulation}.row input[type=range]{height:30px}.row{margin:12px 0}}
+</style>
+<aside id="panel">
+  <div class="ptop"><a id="back" href="../">← Moteur thermique, pas à pas</a><div class="lang" role="group" aria-label="Langue"><button type="button" data-lang="fr" lang="fr" title="Français" aria-pressed="true">FR</button><button type="button" data-lang="en" lang="en" title="English" aria-pressed="false">EN</button><button type="button" data-lang="de" lang="de" title="Deutsch" aria-pressed="false">DE</button></div></div>
+  <section>
+    <h2>Commandes</h2>
+    <div class="row"><label for="rpm">Régime</label><input id="rpm" type="range" min="0" max="6500" step="50" value="850"><output id="rpmv" for="rpm">850 tr/min</output></div>
+    <p class="note">Animation ralentie 25 fois pour suivre le cycle à l'œil. Quand le régime monte, les éclairs de combustion laissent place à une lueur douce, sans clignotement rapide.</p>
+    <div class="row"><label for="vt">Charge (Valvetronic)</label><input id="vt" type="range" min="0" max="100" value="100"><output id="vtv" for="vt">9,9 mm</output></div>
+    <p class="note">Ici, la charge se règle surtout par la levée des soupapes d'admission, affichée à droite, et peu par le papillon. Baissez le curseur : l'arbre à excentriques tourne, les leviers intermédiaires se décalent, et les soupapes s'ouvrent moins haut et moins longtemps.</p>
+    <div class="row"><label for="exp">Écarter les sous-ensembles</label><input id="exp" type="range" min="0" max="100" value="0"></div>
+    <div class="row"><label for="cas">Carters</label><select id="cas"><option value="c">Écorchés</option><option value="o">Fermés</option><option value="t">Transparents</option><option value="h">Masqués</option></select></div>
+    <div class="row"><span>Périphériques (turbo, admission, accessoires)</span><button class="btn" id="per" aria-pressed="true">Affichés</button></div>
+    <div class="row"><span>Animation</span><button class="btn" id="play" aria-pressed="true">En marche</button></div>
+  </section>
+
+  <section>
+    <h2>Cycle à quatre temps</h2>
+    <table id="cyc" aria-label="Temps en cours par cylindre"><tbody></tbody></table>
+    <p class="note">Ordre d'allumage 1-5-3-6-2-4, cylindre 1 côté poulie.</p>
+    <p class="note">Cône bleu : essence injectée pendant l'admission. Point clair : étincelle de la bougie en fin de compression. Lueur bleue : combustion.</p>
+  </section>
+
+  <section>
+    <h2>Pièce sélectionnée</h2>
+    <div id="info"><strong id="pn">Aucune</strong><p id="pd">Cliquez une pièce dans la scène ou choisissez-la ci-dessous.</p></div>
+    <div id="parts"></div>
+  </section>
+
+  <section>
+    <h2>Caractéristiques</h2>
+    <table id="specs"><tbody>
+      <tr><td>Code moteur</td><td>B58B30 <span class="tag o">formation BMW</span></td></tr>
+      <tr><td>Architecture</td><td>6 cyl. en ligne, 24 soupapes, 2 ACT <span class="tag o">formation BMW</span></td></tr>
+      <tr><td>Cylindrée</td><td>2 998 cm³ <span class="tag o">formation BMW</span></td></tr>
+      <tr><td>Alésage × course</td><td>82,0 × 94,6 mm <span class="tag o">formation BMW</span></td></tr>
+      <tr><td>Rapport volumétrique</td><td>11,0 : 1 <span class="tag o">formation BMW</span></td></tr>
+      <tr><td>Puissance</td><td>240 kW (326 ch) de 5 500 à 6 500 tr/min <span class="tag">presse</span></td></tr>
+      <tr><td>Couple</td><td>450 Nm de 1 380 à 5 000 tr/min <span class="tag">presse</span></td></tr>
+      <tr><td>Ordre d'allumage</td><td>1-5-3-6-2-4</td></tr>
+      <tr><td>Équilibrage</td><td>Aucun arbre : un six-cylindres en ligne est équilibré par construction</td></tr>
+      <tr><td>Injection</td><td>Directe, injecteurs électromagnétiques à six trous, rampe en deux tronçons <span class="tag o">formation BMW</span></td></tr>
+      <tr><td>Allumage</td><td>Commandé, une bobine par cylindre <span class="tag o">formation BMW</span></td></tr>
+      <tr><td>Suralimentation</td><td>Un turbo twin-scroll, soupape de décharge électrique, air refroidi par eau dans le répartiteur <span class="tag o">formation BMW</span></td></tr>
+      <tr><td>Distribution variable</td><td>Valvetronic de quatrième génération, levée d'admission de 0,2 à 9,9 mm, double VANOS <span class="tag o">formation BMW</span></td></tr>
+      <tr><td>Carter-cylindres</td><td>AlSiMgCu 0,5, tablature fermée, jupe profonde, pistes projetées à l'arc <span class="tag o">formation BMW</span></td></tr>
+      <tr><td>Distribution</td><td>Côté embrayage, deux chaînes via un pignon intermédiaire, les deux arbres à cames sur la chaîne supérieure <span class="tag o">formation BMW</span></td></tr>
+      <tr><td>Pompe à huile et à vide</td><td>Chaîne séparée depuis le vilebrequin <span class="tag o">formation BMW</span></td></tr>
+      <tr><td>Pompe haute pression</td><td>Sur le couvre-culasse, entraînée par une came triple <span class="tag o">formation BMW</span></td></tr>
+      <tr><td>Dépollution</td><td>Catalyseur trois voies à deux monolithes, 2,8 l <span class="tag o">formation BMW</span></td></tr>
+      <tr><td>Carter d'huile</td><td>Aluminium moulé sous pression, commun avec le B57 <span class="tag o">formation BMW</span></td></tr>
+      <tr><td>Bielle, piston, soupapes, linguets, géométrie du Valvetronic, largeurs</td><td>Repris du modèle B48 <span class="tag">famille</span></td></tr>
+      <tr><td>Contrepoids, formes extérieures, rapports de pignons, calage</td><td>Schématiques <span class="tag">estimé</span></td></tr>
+    </tbody></table>
+    <p class="note"><b>Formation BMW</b> : information produit « B58 Engine » de la formation technique BMW, version nord-américaine, lue par extraits. <b>Presse</b> : fiches techniques publiées de la 340i F30, non recoupées avec une fiche BMW. <b>Famille</b> : repris du B48, qui partage le même cylindre unitaire. <b>Estimé</b> : forme ou valeur non publiée. Les organes internes suivent l'architecture décrite par BMW ; les pièces extérieures sont placées de façon plausible mais leurs formes restent approchées. Ce n'est pas un modèle CAO d'usine.</p>
+  </section>
+</aside>
+
+<script src="../vendor/three.min.js"></script>
+<script src="../vendor/OrbitControls.js"></script>
+<script>
+/*I18N-BEGIN*/
+// Langues : le français est écrit dans la page ; l'anglais et l'allemand viennent de ce dictionnaire, dont la clé est le texte français.
+const I18N = {"11,0 : 1":["11.0 : 1","11,0 : 1"],"2 998 cm³":["2,998 cm³","2.998 cm³"],"240 kW (326 ch) de 5 500 à 6 500 tr/min":["240 kW (326 hp) from 5,500 to 6,500 rpm","240 kW (326 PS) von 5.500 bis 6.500 U/min"],"450 Nm de 1 380 à 5 000 tr/min":["450 Nm from 1,380 to 5,000 rpm","450 Nm von 1.380 bis 5.000 U/min"],"6 cyl. en ligne, 24 soupapes, 2 ACT":["Inline 6, 24 valves, DOHC","6 Zylinder in Reihe, 24 Ventile, 2 obenliegende Nockenwellen"],"82,0 × 94,6 mm":["82.0 × 94.6 mm","82,0 × 94,6 mm"],": fiches techniques publiées de la 340i F30, non recoupées avec une fiche BMW.":[": published specification sheets for the 340i F30, not cross-checked against a BMW data sheet.",": veröffentlichte Datenblätter des 340i F30, nicht mit einem BMW-Datenblatt abgeglichen."],": forme ou valeur non publiée. Les organes internes suivent l'architecture décrite par BMW ; les pièces extérieures sont placées de façon plausible mais leurs formes restent approchées. Ce n'est pas un modèle CAO d'usine.":[": shape or value not published. The internal parts follow the architecture described by BMW; the external parts are placed plausibly but their shapes remain approximate. This is not a factory CAD model.",": Form oder Wert nicht veröffentlicht. Die inneren Bauteile folgen der von BMW beschriebenen Architektur; die äußeren Teile sind plausibel angeordnet, ihre Formen bleiben aber angenähert. Dies ist kein Werks-CAD-Modell."],": information produit « B58 Engine » de la formation technique BMW, version nord-américaine, lue par extraits.":[": “B58 Engine” product information from BMW technical training, North American version, read in extracts.",": Produktinformation „B58 Engine“ der technischen BMW-Schulung, Nordamerika-Fassung, in Auszügen gelesen."],": repris du B48, qui partage le même cylindre unitaire.":[": taken from the B48, which shares the same single-cylinder unit.",": vom B48 übernommen, der denselben Einzelzylinder nutzt."],"Admission":["Intake","Ansaugen"],"Affichés":["Shown","Eingeblendet"],"AlSiMgCu 0,5, tablature fermée, jupe profonde, pistes projetées à l'arc":["AlSiMgCu 0.5, closed deck, deep skirt, arc-sprayed bores","AlSiMgCu 0,5, Closed-Deck, tiefe Schürze, lichtbogengespritzte Laufbahnen"],"Allumage":["Ignition","Zündung"],"Alternateur et climatisation":["Alternator and air conditioning","Generator und Klimakompressor"],"Aluminium AlSiMgCu 0,5 traité, tablature fermée et jupe profonde. Même cylindre unitaire que le B48 : alésage de 82 mm, entraxe de 91 mm, deux cylindres de plus.":["Heat-treated AlSiMgCu 0.5 aluminium, closed deck and deep skirt. Same single-cylinder unit as the B48: 82 mm bore, 91 mm bore spacing, two more cylinders.","Wärmebehandeltes Aluminium AlSiMgCu 0,5, Closed-Deck und tiefe Schürze. Gleicher Einzelzylinder wie beim B48: Bohrung 82 mm, Zylinderabstand 91 mm, zwei Zylinder mehr."],"Aluminium moulé sous pression, commun avec le B57":["Die-cast aluminium, shared with the B57","Aluminium-Druckguss, Gleichteil mit dem B57"],"Aluminium moulé sous pression, pièce commune avec le diesel B57. Forme schématique.":["Die-cast aluminium, a part shared with the B57 diesel. Schematic shape.","Aluminium-Druckguss, Gleichteil mit dem Dieselmotor B57. Form schematisch."],"Aluminium. Chambre en toit, quatre soupapes inclinées par cylindre, injecteur et bougie au centre. Le liquide de refroidissement la traverse de part en part.":["Aluminium. Pent-roof chamber, four inclined valves per cylinder, injector and spark plug at the centre. Coolant flows right across it.","Aluminium. Dachförmiger Brennraum, vier geneigte Ventile pro Zylinder, Injektor und Zündkerze in der Mitte. Das Kühlmittel durchströmt ihn quer."],"Alésage de 82 mm. Pistons allégés repris du B48, qui partage le même cylindre unitaire. Hauteur schématique.":["82 mm bore. Lightweight pistons taken from the B48, which shares the same single-cylinder unit. Schematic height.","Bohrung 82 mm. Gewichtsoptimierte Kolben vom B48, der denselben Einzelzylinder nutzt. Höhe schematisch."],"Alésage × course":["Bore × stroke","Bohrung × Hub"],"Animation ralentie 25 fois pour suivre le cycle à l'œil. Quand le régime monte, les éclairs de combustion laissent place à une lueur douce, sans clignotement rapide.":["Animation slowed down 25 times so the cycle can be followed by eye. As engine speed rises, the combustion flashes give way to a soft glow, with no rapid flicker.","Animation 25-fach verlangsamt, damit sich der Zyklus mit dem Auge verfolgen lässt. Bei steigender Drehzahl weichen die Verbrennungsblitze einem sanften Glimmen, ohne schnelles Flackern."],"Arbre à excentriques":["Eccentric shaft","Exzenterwelle"],"Arbres à cames":["Camshafts","Nockenwellen"],"Architecture":["Layout","Bauart"],"Aucun arbre : un six-cylindres en ligne est équilibré par construction":["No shafts: an inline six is balanced by design","Keine Wellen: Ein Reihensechszylinder ist von Natur aus ausgeglichen"],"Aucune":["None","Keines"],"B58B30 · 3,0 l essence":["B58B30 · 3.0 l petrol","B58B30 · 3,0-l-Benziner"],"BMW 340i F30, à partir de 2015":["BMW 340i F30, from 2015","BMW 340i F30, ab 2015"],"Bielle, piston, soupapes, linguets, géométrie du Valvetronic, largeurs":["Connecting rod, piston, valves, followers, Valvetronic geometry, widths","Pleuel, Kolben, Ventile, Schlepphebel, Valvetronic-Geometrie, Breiten"],"Bielles":["Connecting rods","Pleuel"],"Bobines d'allumage":["Ignition coils","Zündspulen"],"Bougies d'allumage":["Spark plugs","Zündkerzen"],"Bras en aluminium et silentblocs qui portent le moteur de chaque côté du carter. Forme schématique.":["Aluminium arms and rubber mounts that carry the engine on each side of the crankcase. Schematic shape.","Aluminiumarme und Gummilager, die den Motor beiderseits des Kurbelgehäuses tragen. Form schematisch."],"Capot qui ferme la distribution. Il porte les bobines et la pompe haute pression, et laisse passer les injecteurs. Forme schématique.":["Cover that closes off the valve train. It carries the coils and the high-pressure pump, and lets the injectors pass through. Schematic shape.","Haube, die den Ventiltrieb abdeckt. Sie trägt die Zündspulen und die Hochdruckpumpe und lässt die Injektoren durch. Form schematisch."],"Caractéristiques":["Specifications","Technische Daten"],"Carter d'huile":["Oil sump","Ölwanne"],"Carter-cylindres":["Crankcase","Kurbelgehäuse"],"Carters":["Casings","Gehäuse"],"Catalyseur":["Catalytic converter","Katalysator"],"Catalyseur trois voies à deux monolithes, 2,8 l":["Three-way catalytic converter with two monoliths, 2.8 l","Drei-Wege-Katalysator mit zwei Monolithen, 2,8 l"],"Catalyseur trois voies à deux monolithes, 2,8 litres au total, placé au plus près du turbo.":["Three-way catalytic converter with two monoliths, 2.8 litres in total, placed as close to the turbo as possible.","Drei-Wege-Katalysator mit zwei Monolithen, insgesamt 2,8 Liter, möglichst nah am Turbolader angeordnet."],"Chapeaux de paliers":["Main bearing caps","Hauptlagerdeckel"],"Chaque soupape est commandée par un linguet à rouleau qui pivote sur une butée hydraulique de rattrapage de jeu.":["Each valve is operated by a roller finger follower pivoting on a hydraulic lash adjuster.","Jedes Ventil wird von einem Rollenschlepphebel betätigt, der auf einem hydraulischen Ventilspielausgleich schwenkt."],"Charge (Valvetronic)":["Load (Valvetronic)","Last (Valvetronic)"],"Chaîne séparée depuis le vilebrequin":["Separate chain from the crankshaft","Eigene Kette von der Kurbelwelle"],"Cliquez une pièce dans la scène ou choisissez-la ci-dessous.":["Click a part in the scene or pick it below.","Klicken Sie ein Teil in der Szene an oder wählen Sie es unten aus."],"Code moteur":["Engine code","Motorcode"],"Collecteur d'admission":["Intake manifold","Ansaugkrümmer"],"Collecteur d'échappement":["Exhaust manifold","Abgaskrümmer"],"Combustion cyl.":["Firing cyl.","Arbeitstakt Zyl."],"Commandes":["Controls","Bedienung"],"Commandé, une bobine par cylindre":["Spark ignition, one coil per cylinder","Fremdzündung, eine Zündspule pro Zylinder"],"Compression":["Compression","Verdichten"],"Contrepoids, formes extérieures, rapports de pignons, calage":["Counterweights, outer shapes, gear ratios, timing","Gegengewichte, Außenformen, Zahnradübersetzungen, Steuerzeiten"],"Couple":["Torque","Drehmoment"],"Couvre-culasse":["Cylinder head cover","Zylinderkopfhaube"],"Culasse":["Cylinder head","Zylinderkopf"],"Cycle à quatre temps":["Four-stroke cycle","Viertaktzyklus"],"Cylindre":["Cylinder","Zylinder"],"Cylindrée":["Displacement","Hubraum"],"Cône bleu : essence injectée pendant l'admission. Point clair : étincelle de la bougie en fin de compression. Lueur bleue : combustion.":["Blue cone: petrol injected during the intake stroke. Bright dot: spark from the plug at the end of compression. Blue glow: combustion.","Blauer Kegel: Benzin, das im Ansaugtakt eingespritzt wird. Heller Punkt: Zündfunke der Kerze am Ende der Verdichtung. Blaues Glimmen: Verbrennung."],"Côté embrayage, deux chaînes via un pignon intermédiaire, les deux arbres à cames sur la chaîne supérieure":["Clutch side, two chains via an intermediate sprocket, both camshafts on the upper chain","Kupplungsseite, zwei Ketten über ein Zwischenkettenrad, beide Nockenwellen an der oberen Kette"],"Côté embrayage. Chaîne inférieure du vilebrequin au pignon intermédiaire, chaîne supérieure du pignon intermédiaire aux deux arbres à cames, avec rails de guidage et de tension.":["Clutch side. Lower chain from the crankshaft to the intermediate sprocket, upper chain from the intermediate sprocket to both camshafts, with guide and tensioner rails.","Kupplungsseite. Untere Kette von der Kurbelwelle zum Zwischenkettenrad, obere Kette vom Zwischenkettenrad zu beiden Nockenwellen, mit Führungs- und Spannschienen."],"Cœur du Valvetronic. La came d'admission pousse le galet du levier, dont le patin appuie sur le linguet. Selon l'appui haut donné par l'arbre à excentriques, le patin travaille sur sa partie neutre ou sur sa rampe : la levée change. Un ressort de rappel plaque le levier contre la came. Géométrie schématique.":["The heart of Valvetronic. The intake cam pushes the lever's roller, and the lever's shoe presses on the finger follower. Depending on the upper support set by the eccentric shaft, the shoe works on its neutral section or on its ramp: the lift changes. A return spring holds the lever against the cam. Schematic geometry.","Das Herzstück der Valvetronic. Der Einlassnocken drückt auf die Rolle des Hebels, dessen Gleitschuh auf den Schlepphebel wirkt. Je nach der oberen Abstützung durch die Exzenterwelle arbeitet der Schuh auf seinem neutralen Abschnitt oder auf seiner Rampe: Der Hub ändert sich. Eine Rückstellfeder hält den Hebel am Nocken. Geometrie schematisch."],"Deux arbres en tête à mi-régime, entraînés tous les deux par la chaîne supérieure. Une came triple entraîne la pompe haute pression ; elle est placée ici sur l'arbre d'échappement, comme sur le B48.":["Two overhead camshafts running at half engine speed, both driven by the upper chain. A triple cam drives the high-pressure pump; it is placed here on the exhaust camshaft, as on the B48.","Zwei obenliegende Nockenwellen mit halber Motordrehzahl, beide von der oberen Kette angetrieben. Ein Dreifachnocken treibt die Hochdruckpumpe an; er sitzt hier wie beim B48 auf der Auslassnockenwelle."],"Deux par cylindre, inclinées vers l'admission. Leur levée n'est pas fixe : le Valvetronic la règle de 0,2 à 9,9 mm, ce qui dose l'air à la place du papillon.":["Two per cylinder, inclined towards the intake side. Their lift is not fixed: Valvetronic sets it between 0.2 and 9.9 mm, which meters the air instead of the throttle.","Zwei pro Zylinder, zur Einlassseite geneigt. Ihr Hub ist nicht fest: Die Valvetronic stellt ihn zwischen 0,2 und 9,9 mm ein und dosiert so die Luft anstelle der Drosselklappe."],"Deux par cylindre, inclinées vers l'échappement, à levée fixe. Elles s'ouvrent à la fin de la détente et pendant la remontée du piston.":["Two per cylinder, inclined towards the exhaust side, with fixed lift. They open at the end of the power stroke and while the piston moves back up.","Zwei pro Zylinder, zur Auslassseite geneigt, mit festem Hub. Sie öffnen am Ende des Arbeitstakts und während der Kolben wieder nach oben geht."],"Directe, injecteurs électromagnétiques à six trous, rampe en deux tronçons":["Direct, six-hole solenoid injectors, rail in two sections","Direkteinspritzung, Magnetventil-Injektoren mit sechs Löchern, zweiteiliges Rail"],"Distribution":["Timing drive","Steuertrieb"],"Distribution par chaînes":["Chain timing drive","Kettentrieb"],"Distribution variable":["Variable valve train","Variabler Ventiltrieb"],"Double VANOS":["Double VANOS","Doppel-VANOS"],"Démarreur":["Starter motor","Anlasser"],"Dépollution":["Aftertreatment","Abgasreinigung"],"Détente":["Power","Arbeiten"],"En bout de vilebrequin côté avant, elle entraîne la courroie d'accessoires et amortit les vibrations de torsion.":["At the front end of the crankshaft, it drives the accessory belt and damps torsional vibrations.","Am vorderen Ende der Kurbelwelle treibt er den Nebenaggregate-Riemen an und dämpft Drehschwingungen."],"En marche":["Running","Läuft"],"En pause":["Paused","Angehalten"],"Entraînés par la courroie striée avec un galet tendeur. Positions schématiques.":["Driven by the ribbed belt with a tensioner pulley. Schematic positions.","Vom Keilrippenriemen mit Spannrolle angetrieben. Lagen schematisch."],"Estimé":["Estimated","Geschätzt"],"Famille":["Family","Baureihe"],"Fermés":["Closed","Geschlossen"],"Filtre à huile et échangeur eau-huile regroupés. Position schématique.":["Oil filter and oil-to-coolant heat exchanger in one unit. Schematic position.","Ölfilter und Öl-Wasser-Wärmetauscher in einer Einheit. Lage schematisch."],"Forgé, sept paliers, six manetons calés à 120° par paires (1-6, 2-5, 3-4). Course de 94,6 mm. Cette disposition équilibre le moteur sans arbres d'équilibrage.":["Forged, seven main bearings, six crankpins set 120° apart in pairs (1-6, 2-5, 3-4). Stroke of 94.6 mm. This layout balances the engine without balance shafts.","Geschmiedet, sieben Hauptlager, sechs Hubzapfen, paarweise um 120° versetzt (1-6, 2-5, 3-4). Hub 94,6 mm. Diese Anordnung gleicht den Motor ohne Ausgleichswellen aus."],"Forgées, à tête fracturée, plus massives que celles du quatre-cylindres. Entraxe repris du B48, non vérifié pour ce moteur.":["Forged, with a fracture-split big end, heavier than those of the four-cylinder. Centre distance taken from the B48, not verified for this engine.","Geschmiedet, mit gecracktem großem Pleuelauge, massiver als beim Vierzylinder. Stichmaß vom B48 übernommen, für diesen Motor nicht überprüft."],"Formation BMW":["BMW training","BMW-Schulung"],"Glisser pour tourner · molette pour zoomer · cliquer une pièce":["Drag to rotate · scroll to zoom · click a part","Ziehen zum Drehen · Mausrad zum Zoomen · Teil anklicken"],"Glisser pour tourner · pincer pour zoomer · toucher une pièce":["Drag to rotate · pinch to zoom · tap a part","Ziehen zum Drehen · Finger spreizen zum Zoomen · Teil antippen"],"Ici, la charge se règle surtout par la levée des soupapes d'admission, affichée à droite, et peu par le papillon. Baissez le curseur : l'arbre à excentriques tourne, les leviers intermédiaires se décalent, et les soupapes s'ouvrent moins haut et moins longtemps.":["Here, load is set mainly by the lift of the intake valves, shown on the right, and only a little by the throttle. Lower the slider: the eccentric shaft turns, the intermediate levers shift, and the valves open less far and for less time.","Hier wird die Last vor allem über den Hub der Einlassventile eingestellt, der rechts angezeigt wird, und nur wenig über die Drosselklappe. Schieben Sie den Regler nach unten: Die Exzenterwelle dreht sich, die Zwischenhebel verlagern sich, und die Ventile öffnen weniger weit und kürzer."],"Il déplace l'appui haut des douze leviers intermédiaires. Sa rotation, sur 253°, fait passer la levée d'admission du minimum au maximum en moins de 0,3 seconde.":["It moves the upper support of the twelve intermediate levers. Its rotation, over 253°, takes the intake lift from minimum to maximum in less than 0.3 seconds.","Sie verschiebt die obere Abstützung der zwölf Zwischenhebel. Ihre Drehung über 253° bringt den Einlasshub in weniger als 0,3 Sekunden vom Minimum zum Maximum."],"Injecteurs":["Injectors","Injektoren"],"Injecteurs électromagnétiques à six trous, fixés directement sur la rampe. Ils pulvérisent l'essence dans le cylindre pendant l'admission.":["Six-hole solenoid injectors mounted directly on the rail. They spray petrol into the cylinder during the intake stroke.","Magnetventil-Injektoren mit sechs Löchern, direkt am Rail befestigt. Sie spritzen das Benzin im Ansaugtakt in den Zylinder."],"Injection":["Injection","Einspritzung"],"Joint de culasse":["Head gasket","Zylinderkopfdichtung"],"Joint métallique entre le carter-cylindres et la culasse, percé aux six alésages. Sa constitution n'est pas vérifiée pour ce moteur.":["Metal gasket between the crankcase and the cylinder head, with six bore openings. Its construction is not verified for this engine.","Metalldichtung zwischen Kurbelgehäuse und Zylinderkopf, mit sechs Zylinderöffnungen. Ihr Aufbau ist für diesen Motor nicht überprüft."],"La bibliothèque 3D n'a pas pu se charger. Rechargez la page.":["The 3D library could not be loaded. Reload the page.","Die 3D-Bibliothek konnte nicht geladen werden. Laden Sie die Seite neu."],"Langue":["Language","Sprache"],"Leviers intermédiaires":["Intermediate levers","Zwischenhebel"],"Linguets à rouleau":["Roller finger followers","Rollenschlepphebel"],"Maquette 3D du moteur":["3D model of the engine","3D-Modell des Motors"],"Masqués":["Hidden","Ausgeblendet"],"Module de filtre à huile":["Oil filter module","Ölfiltermodul"],"Moteur B58B30 en 3D":["B58B30 engine in 3D","Motor B58B30 in 3D"],"Moteur thermique, pas à pas":["Combustion engine, step by step","Der Verbrennungsmotor, Schritt für Schritt"],"Moteur électrique fixé sur la culasse, visible de l'extérieur. Il fait tourner l'arbre à excentriques par une vis sans fin, avec un rapport de 37 pour 1. Position schématique.":["Electric motor mounted on the cylinder head, visible from outside. It turns the eccentric shaft through a worm gear with a ratio of 37 to 1. Schematic position.","Elektromotor am Zylinderkopf, von außen sichtbar. Er dreht die Exzenterwelle über ein Schneckengetriebe mit einer Übersetzung von 37 zu 1. Lage schematisch."],"Ordre d'allumage":["Firing order","Zündfolge"],"Ordre d'allumage 1-5-3-6-2-4, cylindre 1 côté poulie.":["Firing order 1-5-3-6-2-4, cylinder 1 at the pulley end.","Zündfolge 1-5-3-6-2-4, Zylinder 1 auf der Riemenseite."],"Pas de fûts rapportés : une couche d'acier d'environ 0,3 mm est projetée à l'arc électrique sur l'aluminium du carter.":["No separate liners: a steel layer about 0.3 mm thick is sprayed onto the aluminium of the crankcase by electric arc.","Keine eingesetzten Laufbuchsen: Eine etwa 0,3 mm dicke Stahlschicht wird im Lichtbogen auf das Aluminium des Kurbelgehäuses gespritzt."],"Pistes de cylindres":["Cylinder bores","Zylinderlaufbahnen"],"Pistons":["Pistons","Kolben"],"Pièce sélectionnée":["Selected part","Ausgewähltes Teil"],"Pompe fixée sur le couvre-culasse et entraînée par une came triple. Position schématique.":["Pump mounted on the cylinder head cover and driven by a triple cam. Schematic position.","Pumpe auf der Zylinderkopfhaube, von einem Dreifachnocken angetrieben. Lage schematisch."],"Pompe haute pression":["High-pressure pump","Hochdruckpumpe"],"Pompe mécanique entraînée par la courroie d'accessoires, identique à celle du B48.":["Mechanical pump driven by the accessory belt, identical to that of the B48.","Mechanische Pumpe, vom Nebenaggregate-Riemen angetrieben, baugleich mit der des B48."],"Pompe à eau":["Water pump","Wasserpumpe"],"Pompe à huile et à vide":["Oil and vacuum pump","Öl- und Vakuumpumpe"],"Pompe à huile à débit variable et pompe à vide dans un même corps, entraînées par leur propre chaîne depuis le vilebrequin.":["Variable-displacement oil pump and vacuum pump in one housing, driven by their own chain from the crankshaft.","Volumenstromgeregelte Ölpumpe und Vakuumpumpe in einem Gehäuse, über eine eigene Kette von der Kurbelwelle angetrieben."],"Poulie amortisseur":["Damper pulley","Schwingungsdämpfer"],"Presse":["Press","Presse"],"Puissance":["Power","Leistung"],"Périphériques (turbo, admission, accessoires)":["Ancillaries (turbo, intake, accessories)","Anbauteile (Turbolader, Ansaugtrakt, Nebenaggregate)"],"Rampe d'injection":["Fuel rail","Kraftstoffrail"],"Rampe haute pression en deux tronçons de trois injecteurs, posée directement sur eux, avec un capteur de pression intégré.":["High-pressure rail in two sections of three injectors, sitting directly on them, with a built-in pressure sensor.","Hochdruckrail in zwei Abschnitten für je drei Injektoren, direkt auf ihnen sitzend, mit integriertem Drucksensor."],"Rapport volumétrique":["Compression ratio","Verdichtungsverhältnis"],"Refroidisseur à eau intégré au répartiteur d'admission : l'air comprimé y cède sa chaleur à un circuit d'eau à basse température. Forme schématique.":["Water-cooled intercooler built into the intake manifold: the compressed air gives up its heat to a low-temperature coolant circuit. Schematic shape.","Wassergekühlter Ladeluftkühler im Saugrohr: Die verdichtete Luft gibt ihre Wärme an einen Niedertemperatur-Kühlkreislauf ab. Form schematisch."],"Repris du modèle B48":["Taken from the B48 model","Vom B48-Modell übernommen"],"Régime":["Engine speed","Drehzahl"],"Répartiteur avec un conduit par cylindre et boîtier papillon. Il renferme l'échangeur qui refroidit l'air comprimé.":["Manifold with one runner per cylinder and a throttle body. It houses the heat exchanger that cools the compressed air.","Saugrohr mit einem Kanal pro Zylinder und Drosselklappe. Es enthält den Wärmetauscher, der die verdichtete Luft kühlt."],"Schématiques":["Schematic","Schematisch"],"Sept chapeaux maintiennent le vilebrequin dans le carter.":["Seven caps hold the crankshaft in the crankcase.","Sieben Deckel halten die Kurbelwelle im Gehäuse."],"Servomoteur Valvetronic":["Valvetronic servomotor","Valvetronic-Stellmotor"],"Six cylindres réunis en deux canaux de trois, 1 à 3 et 4 à 6, séparés jusqu'à la turbine. La partie des cylindres 3 et 4 est moulée avec le carter de turbine, le reste est en inox. Tracé schématique.":["Six cylinders gathered into two channels of three, 1 to 3 and 4 to 6, kept separate all the way to the turbine. The section for cylinders 3 and 4 is cast in one piece with the turbine housing; the rest is stainless steel. Schematic routing.","Sechs Zylinder, in zwei Kanälen zu je drei zusammengeführt, 1 bis 3 und 4 bis 6, bis zur Turbine getrennt. Der Teil für die Zylinder 3 und 4 ist mit dem Turbinengehäuse gegossen, der Rest besteht aus Edelstahl. Verlauf schematisch."],"Son pignon engrène sur la couronne du volant. Position schématique.":["Its pinion meshes with the flywheel ring gear. Schematic position.","Sein Ritzel greift in den Zahnkranz des Schwungrads. Lage schematisch."],"Soupapes d'admission":["Intake valves","Einlassventile"],"Soupapes d'échappement":["Exhaust valves","Auslassventile"],"Supports moteur":["Engine mounts","Motorlager"],"Sur le couvre-culasse, entraînée par une came triple":["On the cylinder head cover, driven by a triple cam","Auf der Zylinderkopfhaube, von einem Dreifachnocken angetrieben"],"Suralimentation":["Forced induction","Aufladung"],"Temps en cours par cylindre":["Current stroke of each cylinder","Aktueller Takt jedes Zylinders"],"Transparents":["Transparent","Transparent"],"Turbocompresseur":["Turbocharger","Turbolader"],"Un déphaseur hydraulique dans le pignon de chaque arbre à cames avance ou retarde l'ouverture des soupapes. Le calage reste fixe dans la maquette.":["A hydraulic phaser in the sprocket of each camshaft advances or retards valve opening. The timing stays fixed in this model.","Ein hydraulischer Versteller im Kettenrad jeder Nockenwelle verstellt die Ventilöffnung nach früh oder spät. Im Modell bleiben die Steuerzeiten fest."],"Un seul turbo à double entrée, dit twin-scroll. Sa soupape de décharge est commandée par un actionneur électrique.":["A single twin-entry turbo, known as twin-scroll. Its wastegate is operated by an electric actuator.","Ein einzelner zweiflutiger Turbolader, Twin-Scroll genannt. Sein Wastegate wird von einem elektrischen Steller betätigt."],"Un turbo twin-scroll, soupape de décharge électrique, air refroidi par eau dans le répartiteur":["One twin-scroll turbocharger, electric wastegate, charge air cooled by water inside the manifold","Ein Twin-Scroll-Turbolader, elektrisch betätigtes Wastegate, Ladeluft im Saugrohr wassergekühlt"],"Une bobine par cylindre, enfichée dans le couvre-culasse au-dessus de la bougie.":["One coil per cylinder, plugged into the cylinder head cover above the spark plug.","Eine Zündspule pro Zylinder, über der Zündkerze in die Zylinderkopfhaube gesteckt."],"Une par cylindre, près de l'injecteur. L'étincelle enflamme le mélange en fin de compression : l'essence ne s'allume pas seule comme le gazole.":["One per cylinder, next to the injector. The spark ignites the mixture at the end of compression: petrol does not ignite by itself the way diesel fuel does.","Eine pro Zylinder, neben dem Injektor. Der Funke entzündet das Gemisch am Ende der Verdichtung: Benzin entzündet sich nicht von selbst wie Dieselkraftstoff."],"Valvetronic de quatrième génération, levée d'admission de 0,2 à 9,9 mm, double VANOS":["Fourth-generation Valvetronic, intake lift from 0.2 to 9.9 mm, double VANOS","Valvetronic der vierten Generation, Einlasshub von 0,2 bis 9,9 mm, Doppel-VANOS"],"Vilebrequin":["Crankshaft","Kurbelwelle"],"Volant bimasse côté boîte avec couronne de démarreur.":["Dual-mass flywheel on the gearbox side, with the starter ring gear.","Zweimassenschwungrad auf der Getriebeseite, mit Anlasserzahnkranz."],"Volant moteur":["Flywheel","Schwungrad"],"estimé":["estimated","geschätzt"],"famille":["family","Baureihe"],"formation BMW":["BMW training","BMW-Schulung"],"presse":["press","Presse"],"tr/min":["rpm","U/min"],"Écarter les sous-ensembles":["Spread the sub-assemblies","Baugruppen auseinanderziehen"],"Échangeur d'air de suralimentation":["Charge air cooler","Ladeluftkühler"],"Échappement":["Exhaust","Ausstoßen"],"Écorchés":["Cutaway","Aufgeschnitten"],"Équilibrage":["Balancing","Massenausgleich"]};
+const LANGS = ['fr', 'en', 'de'], LOCALES = { fr: 'fr-FR', en: 'en-GB', de: 'de-DE' };
+let LANG = 'fr';
+function tx(s) { const i = LANGS.indexOf(LANG) - 1, t = I18N[s]; return i < 0 || !t || t[i] == null ? s : t[i]; }
+const i18n = (function () {
+  const norm = s => s.replace(/\s+/g, ' ').trim(), nodes = [], attrs = [], title = document.title;
+  const api = {
+    relabel: function () {},                      // la page y branche la mise à jour de ses textes générés
+    keys: () => nodes.map(o => o.k).concat(attrs.map(o => o.fr), [title]),
+    // dyn : identifiants des éléments dont le texte est écrit par le script, à laisser de côté
+    start: function (dyn) {
+      const skip = el => { for (; el; el = el.parentElement) if (el.id && dyn.indexOf(el.id) >= 0) return true; return false; };
+      const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); let n;
+      while ((n = w.nextNode())) { const p = n.parentElement; if (p && !/^(SCRIPT|STYLE)$/.test(p.tagName) && norm(n.nodeValue) && !skip(p)) nodes.push({ n: n, fr: n.nodeValue, k: norm(n.nodeValue) }); }
+      [].forEach.call(document.querySelectorAll('[aria-label]'), el => attrs.push({ el: el, fr: el.getAttribute('aria-label') }));
+      [].forEach.call(document.querySelectorAll('.lang button'), b => b.addEventListener('click', () => api.set(b.dataset.lang, true)));
+      let l = (location.search.match(/[?&]lang=(fr|en|de)\b/) || [])[1];
+      if (!l) try { l = localStorage.getItem('moteur-langue'); } catch (e) { /* stockage indisponible */ }
+      if (LANGS.indexOf(l) < 0) l = (navigator.languages || [navigator.language || 'fr']).map(x => String(x).slice(0, 2).toLowerCase()).filter(x => LANGS.indexOf(x) >= 0)[0] || 'en';
+      api.set(l, false);
+    },
+    set: function (l, save) {
+      LANG = l;
+      // un fragment français du type « : suite de la phrase » perd son espace de tête dans les autres langues
+      nodes.forEach(o => { const t = tx(o.k); o.n.nodeValue = t === o.k ? o.fr : (/^[:;,.]/.test(t) ? '' : o.fr.match(/^\s*/)[0]) + t + o.fr.match(/\s*$/)[0]; });
+      attrs.forEach(o => o.el.setAttribute('aria-label', tx(o.fr)));
+      document.documentElement.lang = l; document.title = tx(title);
+      [].forEach.call(document.querySelectorAll('.lang button'), b => b.setAttribute('aria-pressed', b.dataset.lang === l));
+      if (save) try { localStorage.setItem('moteur-langue', l); } catch (e) { /* le choix vaut pour cette visite */ }
+      api.relabel();
+    }
+  };
+  return api;
+})();
+/*I18N-END*/
+/*ENGINE-BEGIN*/
+// Cotes en millimètres. X = axe du vilebrequin (cyl. 1 vers -X, embrayage vers +X), Y = vertical, Z>0 = côté admission.
+const N = 6, SP = 91, H = N / 2 * SP, D = H - 182;   // H = distance du centre au palier extrême ; D = allongement de chaque côté par rapport au quatre-cylindres
+const R = 47.3, L = 148, CH = 33, DECK = 229, GJ = .7;   // DECK = plan de joint de la culasse, GJ = épaisseur du joint
+const CYLX = Array.from({ length: N }, (_, i) => (i - (N - 1) / 2) * SP);
+const MB = Array.from({ length: N + 1 }, (_, i) => (i - N / 2) * SP);      // paliers de vilebrequin
+const FIRE = [0, 480, 240, 600, 120, 360];  // angle du cycle (°) du PMH combustion de chaque cylindre, ordre 1-5-3-6-2-4
+const PHASE = FIRE.map(f => -f * Math.PI / 180);      // calage des manetons : 1-6, 2-5 et 3-4 par paires, à 120°
+const STROKES = ['Détente', 'Échappement', 'Admission', 'Compression'];
+const EXH = [138, 366], INT = [356, 578], LIFT = 9.9, LMIN = .2, LIFT_E = 9;   // Valvetronic : levée d'admission réglable de LMIN à LIFT
+const TILT = 20 * Math.PI / 180, RIDGE = 12;      // inclinaison des soupapes, hauteur de l'arête du toit de chambre
+const SW = 14 * Math.PI / 180, DTM = 22;          // débattement du levier intermédiaire, distance de son appui haut à son galet
+const G0MAX = 1 - LMIN / LIFT, DZMAX = DTM * Math.tan(SW * G0MAX);   // course morte maximale du levier, déplacement correspondant de son appui haut
+
+const PARTS = {
+  vilo:   ['Vilebrequin', 'Forgé, sept paliers, six manetons calés à 120° par paires (1-6, 2-5, 3-4). Course de 94,6 mm. Cette disposition équilibre le moteur sans arbres d\'équilibrage.'],
+  bielle: ['Bielles', 'Forgées, à tête fracturée, plus massives que celles du quatre-cylindres. Entraxe repris du B48, non vérifié pour ce moteur.'],
+  piston: ['Pistons', 'Alésage de 82 mm. Pistons allégés repris du B48, qui partage le même cylindre unitaire. Hauteur schématique.'],
+  chemise:['Pistes de cylindres', 'Pas de fûts rapportés : une couche d\'acier d\'environ 0,3 mm est projetée à l\'arc électrique sur l\'aluminium du carter.'],
+  bloc:   ['Carter-cylindres', 'Aluminium AlSiMgCu 0,5 traité, tablature fermée et jupe profonde. Même cylindre unitaire que le B48 : alésage de 82 mm, entraxe de 91 mm, deux cylindres de plus.'],
+  palier: ['Chapeaux de paliers', 'Sept chapeaux maintiennent le vilebrequin dans le carter.'],
+  culasse:['Culasse', 'Aluminium. Chambre en toit, quatre soupapes inclinées par cylindre, injecteur et bougie au centre. Le liquide de refroidissement la traverse de part en part.'],
+  joint:  ['Joint de culasse', 'Joint métallique entre le carter-cylindres et la culasse, percé aux six alésages. Sa constitution n\'est pas vérifiée pour ce moteur.'],
+  couvre: ['Couvre-culasse', 'Capot qui ferme la distribution. Il porte les bobines et la pompe haute pression, et laisse passer les injecteurs. Forme schématique.'],
+  carter: ['Carter d\'huile', 'Aluminium moulé sous pression, pièce commune avec le diesel B57. Forme schématique.'],
+  soupA:  ['Soupapes d\'admission', 'Deux par cylindre, inclinées vers l\'admission. Leur levée n\'est pas fixe : le Valvetronic la règle de 0,2 à 9,9 mm, ce qui dose l\'air à la place du papillon.'],
+  soupE:  ['Soupapes d\'échappement', 'Deux par cylindre, inclinées vers l\'échappement, à levée fixe. Elles s\'ouvrent à la fin de la détente et pendant la remontée du piston.'],
+  linguet:['Linguets à rouleau', 'Chaque soupape est commandée par un linguet à rouleau qui pivote sur une butée hydraulique de rattrapage de jeu.'],
+  aac:    ['Arbres à cames', 'Deux arbres en tête à mi-régime, entraînés tous les deux par la chaîne supérieure. Une came triple entraîne la pompe haute pression ; elle est placée ici sur l\'arbre d\'échappement, comme sur le B48.'],
+  vanos:  ['Double VANOS', 'Un déphaseur hydraulique dans le pignon de chaque arbre à cames avance ou retarde l\'ouverture des soupapes. Le calage reste fixe dans la maquette.'],
+  levier: ['Leviers intermédiaires', 'Cœur du Valvetronic. La came d\'admission pousse le galet du levier, dont le patin appuie sur le linguet. Selon l\'appui haut donné par l\'arbre à excentriques, le patin travaille sur sa partie neutre ou sur sa rampe : la levée change. Un ressort de rappel plaque le levier contre la came. Géométrie schématique.'],
+  excen:  ['Arbre à excentriques', 'Il déplace l\'appui haut des douze leviers intermédiaires. Sa rotation, sur 253°, fait passer la levée d\'admission du minimum au maximum en moins de 0,3 seconde.'],
+  servo:  ['Servomoteur Valvetronic', 'Moteur électrique fixé sur la culasse, visible de l\'extérieur. Il fait tourner l\'arbre à excentriques par une vis sans fin, avec un rapport de 37 pour 1. Position schématique.'],
+  inj:    ['Injecteurs', 'Injecteurs électromagnétiques à six trous, fixés directement sur la rampe. Ils pulvérisent l\'essence dans le cylindre pendant l\'admission.'],
+  bougie: ['Bougies d\'allumage', 'Une par cylindre, près de l\'injecteur. L\'étincelle enflamme le mélange en fin de compression : l\'essence ne s\'allume pas seule comme le gazole.'],
+  bobine: ['Bobines d\'allumage', 'Une bobine par cylindre, enfichée dans le couvre-culasse au-dessus de la bougie.'],
+  rampe:  ['Rampe d\'injection', 'Rampe haute pression en deux tronçons de trois injecteurs, posée directement sur eux, avec un capteur de pression intégré.'],
+  pompe:  ['Pompe haute pression', 'Pompe fixée sur le couvre-culasse et entraînée par une came triple. Position schématique.'],
+  chaine: ['Distribution par chaînes', 'Côté embrayage. Chaîne inférieure du vilebrequin au pignon intermédiaire, chaîne supérieure du pignon intermédiaire aux deux arbres à cames, avec rails de guidage et de tension.'],
+  pompeH: ['Pompe à huile et à vide', 'Pompe à huile à débit variable et pompe à vide dans un même corps, entraînées par leur propre chaîne depuis le vilebrequin.'],
+  volant: ['Volant moteur', 'Volant bimasse côté boîte avec couronne de démarreur.'],
+  demar:  ['Démarreur', 'Son pignon engrène sur la couronne du volant. Position schématique.'],
+  support:['Supports moteur', 'Bras en aluminium et silentblocs qui portent le moteur de chaque côté du carter. Forme schématique.'],
+  poulie: ['Poulie amortisseur', 'En bout de vilebrequin côté avant, elle entraîne la courroie d\'accessoires et amortit les vibrations de torsion.'],
+  access: ['Alternateur et climatisation', 'Entraînés par la courroie striée avec un galet tendeur. Positions schématiques.'],
+  pompeE: ['Pompe à eau', 'Pompe mécanique entraînée par la courroie d\'accessoires, identique à celle du B48.'],
+  filtre: ['Module de filtre à huile', 'Filtre à huile et échangeur eau-huile regroupés. Position schématique.'],
+  collE:  ['Collecteur d\'échappement', 'Six cylindres réunis en deux canaux de trois, 1 à 3 et 4 à 6, séparés jusqu\'à la turbine. La partie des cylindres 3 et 4 est moulée avec le carter de turbine, le reste est en inox. Tracé schématique.'],
+  turbo:  ['Turbocompresseur', 'Un seul turbo à double entrée, dit twin-scroll. Sa soupape de décharge est commandée par un actionneur électrique.'],
+  depol:  ['Catalyseur', 'Catalyseur trois voies à deux monolithes, 2,8 litres au total, placé au plus près du turbo.'],
+  collA:  ['Collecteur d\'admission', 'Répartiteur avec un conduit par cylindre et boîtier papillon. Il renferme l\'échangeur qui refroidit l\'air comprimé.'],
+  echang: ['Échangeur d\'air de suralimentation', 'Refroidisseur à eau intégré au répartiteur d\'admission : l\'air comprimé y cède sa chaleur à un circuit d\'eau à basse température. Forme schématique.']
+};
+
+function buildEngine(THREE) {
+  const root = new THREE.Group(), mats = {};
+  const PRESET = { steel: [0x8f979e, .9, .3], dark: [0x3d4248, .7, .48, .5], alu: [0xa6adb3, .45, .42, .5], cast: [0x979ea4, .42, .52, 1.3], iron: [0x574a42, .55, .75, 1.1],
+    black: [0x17191c, .05, .6, .35], brass: [0xa88b42, .85, .32], inox: [0x9fa5aa, .92, .3], graph: [0x2f3336, .3, .6], blue: [0x8fa3b3, .85, .3],
+    copper: [0xa58a78, .85, .34], green: [0x4b5258, .8, .35], rubber: [0x0e0f11, 0, .92], white: [0xd8d5cd, .05, .45], cut: [0x9aa1a7, .4, .45], cutP: [0x2c3034, .05, .55], cutD: [0x7c838a, .5, .45] };
+  const casMats = [], casMeshes = [], clipMats = [], details = [], caps = [], edges = [];
+  const lineMat = new THREE.LineBasicMaterial({ color: 0x5b6875, transparent: true, opacity: .5 });
+  function grain(rep) {                  // grain de fonderie : relief léger sur les pièces moulées
+    if (typeof document === 'undefined') return null;
+    const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+    g.fillStyle = '#808080'; g.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 9000; i++) { const v = Math.random() < .5 ? 255 : 0; g.fillStyle = 'rgba(' + v + ',' + v + ',' + v + ',' + (.05 + Math.random() * .12) + ')'; g.beginPath(); g.arc(Math.random() * 256, Math.random() * 256, .6 + Math.random() * 2.2, 0, 7); g.fill(); }
+    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep, rep); return t;
+  }
+  const grainW = grain(1 / 40), grainU = grain(5);
+  function M(part, name, o, clip) {
+    const k = part + '/' + name + (clip ? '#c' : '');
+    if (!mats[k]) {
+      const p = PRESET[name], m = new THREE.MeshStandardMaterial(Object.assign({ color: p[0], metalness: p[1], roughness: p[2], side: THREE.DoubleSide, shadowSide: THREE.FrontSide }, o || {}));
+      m.envMapIntensity = p[1] >= .8 ? 1 : .35;
+      if (p[3] && grainU) { m.bumpMap = grainU; m.bumpScale = p[3]; }
+      if (clip) clipMats.push(m); mats[k] = m;
+    }
+    return mats[k];
+  }
+  function isClip(p) { for (; p; p = p.parent) if (p.userData.clip) return true; return false; }
+  function mesh(parent, geo, part, mat) { const m = new THREE.Mesh(geo, mat); m.userData.part = part; m.castShadow = m.receiveShadow = true; parent.add(m); return m; }
+  function add(parent, geo, part, name, o) { return mesh(parent, geo, part, M(part, name, o, isClip(parent))); }
+  function det(parent, geo, part, name) { const m = mesh(parent, geo, part, M(part, name, null, true)); m.userData.role = 'det'; details.push(m); return m; }
+  function casing(parent, geo, part, name) {
+    const mat = M(part, name, null, true);
+    if (casMats.indexOf(mat) < 0) { casMats.push(mat); if (grainW) mat.bumpMap = grainW; }
+    const m = mesh(parent, geo, part, mat); m.userData.keep = true; casMeshes.push(m);
+    const l = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 35), lineMat); l.visible = false; parent.add(l); edges.push(l);
+    return m;
+  }
+  function cap(parent, part, name, p, q, t) {      // face de coupe dans le plan Z = 0, entre deux points [x,y]
+    const dx = q[0] - p[0], dy = q[1] - p[1], g = new THREE.PlaneGeometry(Math.hypot(dx, dy), t);
+    g.rotateZ(Math.atan2(dy, dx)); g.translate((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, -.05);
+    const m = mesh(parent, g, part, M(part, name)); m.visible = false; m.userData.role = 'cap'; caps.push(m); return m;
+  }
+  const rect = (parent, part, name, x0, x1, y0, y1) => cap(parent, part, name, [x0, (y0 + y1) / 2], [x1, (y0 + y1) / 2], y1 - y0);
+  const V = THREE.Vector3;
+  const cx = (r, len, seg) => { const g = new THREE.CylinderGeometry(r, r, len, seg || 32); g.rotateZ(Math.PI / 2); return g; };
+  const at = (g, x, y, z) => { g.translate(x, y, z); return g; };
+  function prof(pts, x0, x1, bev) {      // profil [[z,y]…] extrudé le long de X, arêtes adoucies si bev
+    const s = new THREE.Shape(), b = bev || 0; pts.forEach((p, i) => i ? s.lineTo(-p[0], p[1]) : s.moveTo(-p[0], p[1]));
+    const g = new THREE.ExtrudeGeometry(s, b ? { depth: x1 - x0 - 2 * b, bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelOffset: -b, bevelSegments: 3 } : { depth: x1 - x0, bevelEnabled: false });
+    g.rotateY(Math.PI / 2); g.translate(x0 + b, 0, 0); return g;
+  }
+  function open(g, ys) {                 // retire les faces situées dans les plans y = ys : les carters communiquent entre eux
+    const p = g.attributes.position.array, n = g.attributes.normal.array, u = g.attributes.uv.array, P = [], Q = [], U = [];
+    for (let t = 0; t < p.length / 9; t++) {
+      if (ys.some(y => Math.abs(p[t * 9 + 1] - y) < .01 && Math.abs(p[t * 9 + 4] - y) < .01 && Math.abs(p[t * 9 + 7] - y) < .01)) continue;
+      for (let k = 0; k < 9; k++) { P.push(p[t * 9 + k]); Q.push(n[t * 9 + k]); }
+      for (let k = 0; k < 6; k++) U.push(u[t * 6 + k]);
+    }
+    const o = new THREE.BufferGeometry();
+    o.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); o.setAttribute('normal', new THREE.Float32BufferAttribute(Q, 3)); o.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
+    return o;
+  }
+  const cz = (r, len, seg) => { const g = new THREE.CylinderGeometry(r, r, len, seg || 24); g.rotateX(Math.PI / 2); return g; };
+  const hexg = (r, h, axis) => { const g = new THREE.CylinderGeometry(r, r, h, 6); if (axis === 'x') g.rotateZ(Math.PI / 2); else if (axis === 'z') g.rotateX(Math.PI / 2); return g; };
+  const torY = (r, t) => { const g = new THREE.TorusGeometry(r, t, 12, 32); g.rotateX(Math.PI / 2); return g; };
+  function arc(z0, y0, r, a0, a1, n) { const o = []; for (let i = 0; i <= n; i++) { const a = (a0 + (a1 - a0) * i / n) * Math.PI / 180; o.push([z0 + r * Math.cos(a), y0 + r * Math.sin(a)]); } return o; }
+  function seg(a, b, r, n) {             // cylindre entre deux points
+    const A = new V(a[0], a[1], a[2]), B = new V(b[0], b[1], b[2]), d = B.clone().sub(A);
+    const g = new THREE.CylinderGeometry(r, r, d.length(), n || 16);
+    g.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new V(0, 1, 0), d.clone().normalize())));
+    const m = A.add(B).multiplyScalar(.5); g.translate(m.x, m.y, m.z); return g;
+  }
+  const tube = (pts, r, closed, n) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => new V(p[0], p[1], p[2])), !!closed, 'centripetal'), n || 40, r, 12, !!closed);
+  const lathe = (pts, n) => new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(p[0], p[1])), n || 40);
+  const latheX = (pts, n) => { const g = lathe(pts, n); g.rotateZ(-Math.PI / 2); return g; };   // profil [[r,x]…]
+  const torX = (r, t) => { const g = new THREE.TorusGeometry(r, t, 18, 44); g.rotateY(Math.PI / 2); return g; };
+  const G = n => { const g = new THREE.Group(); g.name = n; root.add(g); return g; };
+
+  function gearGeo(r, n, w, h) {
+    const pts = [], d = 2 * Math.PI / n; h = h || 2.2;
+    for (let i = 0; i < n; i++) [[0, -h], [.25, h], [.5, h], [.75, -h]].forEach(q => { const a = (i + q[0]) * d; pts.push([(r + q[1]) * Math.cos(a), (r + q[1]) * Math.sin(a)]); });
+    return prof(pts, -w / 2, w / 2);
+  }
+  function wheel(parent, part, mat, x, y, z, r, w, teeth, h) {
+    const g = new THREE.Group(); g.position.set(x, y, z); parent.add(g);
+    add(g, teeth ? gearGeo(r, teeth, w, h) : cx(r, w, 40), part, mat);
+    if (r > 22) for (let i = 0; i < 5; i++) { const a = i / 5 * 2 * Math.PI; add(g, at(cx(r * .15, w + 1.2, 12), 0, Math.cos(a) * r * .58, Math.sin(a) * r * .58), part, 'rubber'); }
+    return g;
+  }
+  function pulley(parent, part, x, y, z, r, w) {
+    const g = new THREE.Group(); g.position.set(x, y, z); parent.add(g);
+    const p = [[r * .35, -w / 2]]; for (let i = 0; i <= 12; i++) p.push([r - (i % 2 ? 2.2 : 0), -w / 2 + w * i / 12]); p.push([r * .35, w / 2]);
+    add(g, latheX(p, 40), part, 'dark');
+    for (let i = 0; i < 3; i++) { const a = i / 3 * 2 * Math.PI; add(g, at(cx(r * .12, w + 1, 10), 0, Math.cos(a) * r * .55, Math.sin(a) * r * .55), part, 'steel'); }
+    return g;
+  }
+  // Enveloppe convexe de roues [y,z,r] : trajet d'une chaîne ou d'une courroie tendue (sens positif autour de X)
+  function hull(wheels) {
+    const pts = [];
+    wheels.forEach(w => { for (let i = 0; i < 48; i++) { const a = i / 48 * 2 * Math.PI; pts.push([w[0] + w[2] * Math.cos(a), w[1] + w[2] * Math.sin(a)]); } });
+    pts.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]), lo = [], up = [];
+    for (const p of pts) { while (lo.length > 1 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); }
+    for (const p of pts.slice().reverse()) { while (up.length > 1 && cr(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); }
+    return lo.slice(0, -1).concat(up.slice(0, -1));
+  }
+  function dense(h, step) {
+    const o = [];
+    h.forEach((p, i) => { const q = h[(i + 1) % h.length], d = Math.hypot(q[0] - p[0], q[1] - p[1]), n = Math.max(1, Math.round(d / step)); for (let k = 0; k < n; k++) o.push([p[0] + (q[0] - p[0]) * k / n, p[1] + (q[1] - p[1]) * k / n]); });
+    return o;
+  }
+  function chain(parent, part, x, wheels, rails) {
+    const h = hull(wheels), pts = dense(h, 3), n = pts.length, cum = [0];
+    for (let i = 0; i < n; i++) { const q = pts[(i + 1) % n]; cum.push(cum[i] + Math.hypot(q[0] - pts[i][0], q[1] - pts[i][1])); }
+    const total = cum[n], N = 2 * Math.round(total / 16), pitch = total / N;      // nombre pair de maillons : plaques extérieures et intérieures alternées
+    const pinG = new THREE.CylinderGeometry(2.3, 2.3, 10.5, 10); pinG.rotateZ(Math.PI / 2);
+    const im = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 5.6, pitch * 1.04), M(part, 'dark'), N), ip = new THREE.InstancedMesh(pinG, M(part, 'steel'), N);
+    // un InstancedMesh est éliminé d'après la seule géométrie de base, placée à l'origine : sans ceci la chaîne disparaît dès qu'on zoome ailleurs
+    [im, ip].forEach(m => { m.userData.part = part; m.castShadow = true; m.frustumCulled = false; parent.add(m); });
+    if (rails) {
+      let cy = 0, cz = 0; h.forEach(p => { cy += p[0] / h.length; cz += p[1] / h.length; });
+      h.forEach((p, i) => {
+        const q = h[(i + 1) % h.length], d = Math.hypot(q[0] - p[0], q[1] - p[1]); if (d < 40) return;
+        const my = (p[0] + q[0]) / 2, mz = (p[1] + q[1]) / 2; let ny = (q[1] - p[1]) / d, nz = -(q[0] - p[0]) / d;
+        if (ny * (my - cy) + nz * (mz - cz) < 0) { ny = -ny; nz = -nz; }
+        const g = new THREE.BoxGeometry(12, d * .78, 6); g.rotateX(Math.atan2(q[1] - p[1], q[0] - p[0])); g.translate(x, my + ny * 6, mz + nz * 6);
+        add(parent, g, part, 'black');
+      });
+    }
+    const o = new THREE.Object3D();
+    function place(s) {      // pose le repère o à l'abscisse s le long du brin, orienté dans le sens de la chaîne
+      s = (s % total + total) % total; let a = 0, b = n;
+      while (b - a > 1) { const m = (a + b) >> 1; if (cum[m] <= s) a = m; else b = m; }
+      const p = pts[a], q = pts[(a + 1) % n], f = (s - cum[a]) / (cum[a + 1] - cum[a]);
+      o.position.set(x, p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f); o.rotation.x = Math.atan2(-(q[0] - p[0]), q[1] - p[1]);
+    }
+    return dist => {
+      for (let k = 0; k < N; k++) {
+        place(k * pitch + dist); o.scale.x = k % 2 ? 9.6 : 5.4; o.updateMatrix(); im.setMatrixAt(k, o.matrix);      // plaques larges et étroites en alternance
+        place((k + .5) * pitch + dist); o.scale.x = 1; o.updateMatrix(); ip.setMatrixAt(k, o.matrix);                // un axe à chaque articulation
+      }
+      im.instanceMatrix.needsUpdate = ip.instanceMatrix.needsUpdate = true;
+    };
+  }
+
+  const core = G('core'), block = G('block'), sump = G('sump'), head = G('head'), cover = G('cover'), fuel = G('fuel'),
+        rear = G('rear'), flyG = G('fly'), front = G('front'), acc = G('acc'), exh = G('exh'), inl = G('inl');
+  [inl, acc].forEach(g => g.userData.clip = true);      // organes côté admission, retirés par la coupe
+  const P3 = (a, b, t) => a.map((v, k) => v + (b[k] - v) * t);      // point du segment a-b
+
+  // ── Vilebrequin ───────────────────────────────────────────────
+  const crank = new THREE.Group(); core.add(crank);
+  MB.forEach(mx => add(crank, at(cx(25, 26), mx, 0, 0), 'vilo', 'steel'));
+  const CW = [0, 1, 5, 6, 10, 11];        // flasques porteurs de contrepoids (répartition estimée)
+  CYLX.forEach((x, i) => {
+    const turn = g => { g.rotateX(PHASE[i]); return g; };      // chaque coude est modelé maneton en haut, puis tourné à son calage
+    add(crank, turn(at(cx(25, 31), x, R, 0)), 'vilo', 'steel');
+    [-1, 1].forEach((side, j) => {
+      const cw = CW.indexOf(i * 2 + j) >= 0;
+      const pts = arc(0, R, 31, -20, 200, 12).concat([[-40, 6]], cw ? arc(0, 0, 76, 212, 328, 14) : arc(0, 0, 37, 200, 340, 10), [[40, 6]]);
+      const x0 = x + (side < 0 ? -32.5 : 15.5);
+      add(crank, turn(prof(pts, x0, x0 + 17)), 'vilo', 'steel');
+    });
+  });
+  add(crank, at(cx(21, 70), -H - 48, 0, 0), 'vilo', 'steel');
+  add(crank, at(cx(20, 46), H + 36, 0, 0), 'vilo', 'steel');
+  add(crank, at(cx(45, 18), H + 67, 0, 0), 'vilo', 'steel');
+
+  // ── Pistons, bielles, pistes de cylindres ─────────────────────
+  const crownGeo = lathe([[0, CH - 3.5], [17, CH - 3.5], [25, CH - .6], [37.5, CH], [40.6, CH - 1.4], [40.6, CH - 18], [35, CH - 18], [35, CH - 8]], 48);
+  const rodPts = arc(0, 0, 16, -50, 230, 14).concat(arc(0, -L, 36, 125, 415, 20));
+  const rodGeo = prof(rodPts, -11, 11);
+  const pistons = [], rods = [], glows = [], sparks = [], sprays = [];
+  const fx = (geo, color, o) => new THREE.Mesh(geo, new THREE.MeshBasicMaterial(Object.assign({ color: color, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }, o || {})));
+  const sprayGeo = new THREE.ConeGeometry(17, 30, 20, 1, true); sprayGeo.translate(0, -15, 0);
+  CYLX.forEach(x => {
+    const p = new THREE.Group(); p.position.x = x; core.add(p);
+    add(p, crownGeo, 'piston', 'alu');
+    [CH - 5, CH - 9.5, CH - 14].forEach(y => add(p, at(new THREE.CylinderGeometry(40.95, 40.95, 1.6, 48, 1, true), 0, y, 0), 'piston', 'dark'));
+    [-50, 130].forEach(t => add(p, at(new THREE.CylinderGeometry(40.5, 40.1, 32, 18, 1, true, t * Math.PI / 180, 100 * Math.PI / 180), 0, -1, 0), 'piston', 'graph'));
+    [-18, 18].forEach(dx => add(p, at(new THREE.BoxGeometry(12, 27, 30), dx, 1.5, 0), 'piston', 'alu'));
+    add(p, cx(11, 58), 'piston', 'steel');
+    const glow = fx(new THREE.SphereGeometry(32, 20, 12), 0x4f86ff); glow.scale.y = .3; glow.position.y = CH + 4; p.add(glow); glows.push(glow);
+    pistons.push(p);
+    const r = new THREE.Group(); r.position.x = x; core.add(r);
+    add(r, rodGeo, 'bielle', 'cast');
+    [-30, 30].forEach(z => add(r, seg([0, -L - 30, z], [0, -L + 20, z], 4.5, 10), 'bielle', 'dark'));
+    rods.push(r);
+    add(core, at(new THREE.CylinderGeometry(41.4, 41.4, DECK - GJ - 86, 48, 1, true), x, (DECK - GJ + 86) / 2, 0), 'chemise', 'steel', { transparent: true, opacity: .22, depthWrite: false }).castShadow = false;
+    const spark = fx(new THREE.SphereGeometry(7, 12, 8), 0xdfeaff); spark.position.set(x, DECK + 8, -6); head.add(spark); sparks.push(spark);          // étincelle à l'électrode
+    const spray = fx(sprayGeo, 0x3f97e6, { blending: THREE.NormalBlending, side: THREE.DoubleSide }); spray.position.set(x, DECK + 9, 3); head.add(spray); sprays.push(spray);   // jet d'essence
+  });
+  const capPts = [[-58, 0], [-26.5, 0]].concat(arc(0, 0, 26.5, 180, 360, 12).slice(1, -1), [[26.5, 0], [58, 0], [58, -42], [42, -58], [-42, -58], [-58, -42]]);
+  MB.forEach(mx => {
+    add(core, prof(capPts, mx - 11, mx + 11), 'palier', 'dark');
+    [-45, 45].forEach(z => add(core, seg([mx, -64, z], [mx, -58, z], 7, 6), 'palier', 'steel'));
+  });
+
+  // ── Distribution côté embrayage : deux chaînes relayées par un pignon intermédiaire ─
+  const CEY = DECK + 128, CEZ = -37.5, CIY = DECK + 143, CIZ = 30;      // arbres à cames d'échappement et d'admission
+  const IMY = DECK - 52, IMZ = 2, X1 = 213 + D, X2 = 224 + D, OY = -108, OZ = -38;
+  const sCr = wheel(rear, 'chaine', 'steel', X1 + 5, 0, 0, 22.5, 20, 18);
+  const sI1 = wheel(rear, 'chaine', 'steel', X1, IMY, IMZ, 34.5, 8, 27);
+  const sI2 = wheel(rear, 'chaine', 'steel', X2, IMY, IMZ, 18.75, 8, 15);
+  add(rear, at(cx(12, 30), X1 + 4, IMY, IMZ), 'chaine', 'dark');
+  const sCam = [[CIY, CIZ], [CEY, CEZ]].map(q => {
+    const g = wheel(rear, 'vanos', 'steel', X2, q[0], q[1], 25.5, 8, 20);
+    add(g, at(cx(24, 20), -16, 0, 0), 'vanos', 'alu'); add(g, at(cx(20, 3), -27, 0, 0), 'vanos', 'dark'); add(g, at(hexg(8.5, 8, 'x'), 6, 0, 0), 'vanos', 'steel');
+    for (let i = 0; i < 4; i++) { const a = (i + .5) / 4 * 2 * Math.PI; add(g, at(cx(3, 2, 8), -5.5, Math.cos(a) * 17, Math.sin(a) * 17), 'vanos', 'steel'); }
+    return g;
+  });
+  const sOil = wheel(rear, 'pompeH', 'steel', X2, OY, OZ, 28.5, 8, 22);
+  const chLow = chain(rear, 'chaine', X1, [[0, 0, 24], [IMY, IMZ, 36]], true);
+  const chUp = chain(rear, 'chaine', X2, [[IMY, IMZ, 20.25], [CEY, CEZ, 27], [CIY, CIZ, 27]], true);
+  const chOil = chain(rear, 'pompeH', X2, [[0, 0, 24], [OY, OZ, 30]], false);
+  [[88, 50], [DECK + 40, 46]].forEach(q => add(rear, at(cx(9, 26), X1 + 4, q[0], q[1]), 'chaine', 'brass'));      // tendeurs hydrauliques
+
+  // ── Carters ───────────────────────────────────────────────────
+  const XB0 = -215 - D, XB1 = 240 + D, CT = DECK + 184;      // CT = dessus du couvre-culasse, plus haut côté admission pour loger le Valvetronic
+  casing(block, open(prof([[-124, -62], [124, -62], [128, -48], [128, 22], [112, 52], [84, 88], [80, DECK - GJ], [-80, DECK - GJ], [-84, 88], [-112, 52], [-128, 22], [-128, -48]], XB0, XB1, 4), [-62, DECK - GJ]), 'bloc', 'cast');
+  const sShape = new THREE.Shape(); [[XB0 + 3, -62], [XB1 - 2, -62], [XB1 - 2, -150], [60, -150], [-30, -200], [XB0 + 26, -200], [XB0 + 3, -176]].forEach((p, i) => i ? sShape.lineTo(p[0], p[1]) : sShape.moveTo(p[0], p[1]));
+  casing(sump, open(at(new THREE.ExtrudeGeometry(sShape, { depth: 224, bevelEnabled: true, bevelThickness: 6, bevelSize: 6, bevelOffset: -6, bevelSegments: 3 }), 0, 0, -112), [-62]), 'carter', 'cast');
+  add(sump, at(new THREE.BoxGeometry(70, 56, 96), 170 + D, -112, -30), 'pompeH', 'cast');
+  add(sump, tube([[136 + D, -118, -10], [100, -138, 4], [-40, -182, 12], [-90, -188, 12]], 9, false, 40), 'pompeH', 'dark');
+  add(sump, at(new THREE.CylinderGeometry(22, 22, 6, 20), -90, -192, 12), 'pompeH', 'dark');
+  casing(head, open(prof([[-90, DECK], [90, DECK], [94, DECK + 55], [92, DECK + 108], [-86, DECK + 108], [-94, DECK + 55]], XB0, XB1, 4), [DECK + 108]), 'culasse', 'alu');
+  { const g = new THREE.PlaneGeometry((196 + D) - XB0 - 4, 180); g.rotateX(-Math.PI / 2); det(head, at(g, ((196 + D) + XB0 + 4) / 2, DECK + 58, 0), 'culasse', 'alu'); }      // plancher de la chambre des soupapes
+  [-80, 86].forEach(z => det(head, at(new THREE.BoxGeometry(XB1 - XB0 - 8, 2, 12), (XB0 + XB1) / 2, DECK + 106.9, z), 'culasse', 'alu'));                  // plan de joint du couvre-culasse
+  [XB0 + 9, XB1 - 9].forEach(x => det(head, at(new THREE.BoxGeometry(12, 2, 156), x, DECK + 106.9, 3), 'culasse', 'alu'));
+  casing(cover, open(prof([[-86, DECK + 108], [92, DECK + 108], [92, DECK + 154], [78, CT], [-8, CT], [-52, DECK + 160], [-84, DECK + 140]], XB0 + 2, XB1 - 2, 7), [DECK + 108]), 'couvre', 'black');
+  const coverY = z => z >= -8 ? CT : z >= -52 ? DECK + 160 + (z + 52) / 44 * (CT - DECK - 160) : DECK + 140 + (z + 84) / 32 * 20;      // hauteur du dessus du couvre-culasse côté échappement
+
+  // ── Culasse : arbres à cames, soupapes inclinées, linguets ──────
+  function lobe(beta, half) {            // came dont le bossage suit la loi de levée en sinus carré
+    const lp = [];
+    for (let a = 0; a < 360; a += 4) { const t = a * Math.PI / 180, d = Math.atan2(Math.sin(t - beta), Math.cos(t - beta)), rr = 14 + (Math.abs(d) < half ? 5 * Math.pow(Math.cos(Math.PI / 2 * d / half), 2) : 0); lp.push([rr * Math.sin(t), rr * Math.cos(t)]); }
+    return lp;
+  }
+  const cams = [[CIY, CIZ], [CEY, CEZ]].map(q => {
+    const g = new THREE.Group(); g.position.set(0, q[0], q[1]); head.add(g);
+    add(g, at(cx(11, 412 + 2 * D), 2, 0, 0), 'aac', 'steel');
+    MB.forEach(mx => add(g, at(cx(14.5, 16), mx, 0, 0), 'aac', 'steel'));
+    add(g, at(cx(18, 3, 28), -201 - D, 0, 0), 'aac', 'dark');      // cible du capteur de position
+    [0, 2.2, 3.6].forEach(a => add(g, at(new THREE.BoxGeometry(3, 5, 7), -201 - D, 19 * Math.cos(a), 19 * Math.sin(a)).rotateX(0), 'aac', 'dark'));
+    return g;
+  });
+  const tri = []; for (let a = 0; a < 360; a += 6) { const t = a * Math.PI / 180, rr = 15.5 + 3 * Math.cos(3 * t); tri.push([rr * Math.sin(t), rr * Math.cos(t)]); }
+  add(cams[1], prof(tri, 163 + D, 173 + D), 'pompe', 'steel');      // came triple de la pompe haute pression
+  const valveGeo = r => lathe([[0, 0], [r, 0], [r, 1.4], [r * .6, 5], [3.6, 12], [2.75, 22], [2.75, 104], [0, 104]], 28);
+  const vGeo = { soupA: valveGeo(14.6), soupE: valveGeo(12.8) };
+  const hp = []; for (let i = 0; i <= 120; i++) { const a = i / 120 * 5.5 * 2 * Math.PI; hp.push(new V(Math.cos(a) * 9.5, 32 * i / 120, Math.sin(a) * 9.5)); }
+  const springGeo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(hp), 150, 1.5, 6, false);
+  // Valvetronic : levier intermédiaire entre la came d'admission et le linguet, appuyé en haut sur l'arbre à excentriques
+  const LY = DECK + 161, LZ = 57, INC = .27, RHO0 = 7.5, EZ = LZ + 3 + RHO0 + DZMAX;
+  const levGeo = prof([[3, 5], [-4, 5], [-5, -6], [-12, -15], [-13, -24], [-13, -31], [-22, -38], [-35, -48], [-32, -51.5], [-26, -47.8], [-20, -46.3], [-6, -46], [2, -43], [0, -30], [-3, -22], [1, -12], [3, -4]], -4, 4);
+  const coilGeo = new THREE.TorusGeometry(4.8, 1.1, 6, 18); coilGeo.rotateY(Math.PI / 2);
+  const valves = [];
+  CYLX.forEach((x, i) => {
+    [[1, 'soupA', 'blue', INT], [-1, 'soupE', 'copper', EXH]].forEach(([s, key, mat, win]) => {
+      [-19.5, 19.5].forEach(dx => {
+        const ax = new THREE.Group(); ax.position.set(x + dx, DECK + 6.5, s * 18); ax.rotation.x = s * TILT; head.add(ax);      // axe incliné de la soupape
+        const v = new THREE.Group(); ax.add(v);
+        add(v, vGeo[key], key, mat);
+        add(v, at(new THREE.CylinderGeometry(10, 7.5, 4, 20), 0, 96, 0), key, 'steel');
+        const sp = add(ax, springGeo, key, 'steel'); sp.position.y = 62; sp.userData.keep = true;
+        add(ax, at(new THREE.CylinderGeometry(4.6, 4.6, 30, 12), 0, 45, 0), key, 'brass');      // guide de soupape
+        const fol = new THREE.Group(); fol.position.set(x + dx, DECK + 97, s * 21); fol.rotation.x = -s * INC; head.add(fol);
+        add(fol, at(new THREE.BoxGeometry(11, 7, 42), 0, 1, s * 17), 'linguet', 'dark');
+        add(fol, at(cx(8, 9, 20), 0, 5, s * 17), 'linguet', 'steel');
+        add(head, at(new THREE.CylinderGeometry(6.5, 6.5, 26, 16), x + dx, DECK + 84, s * 21), 'linguet', 'brass');
+        let lev = null;
+        if (s > 0) {
+          lev = new THREE.Group(); lev.position.set(x + dx, LY, LZ); head.add(lev);
+          add(lev, levGeo, 'levier', 'dark');
+          add(lev, at(cx(6, 9, 16), 0, -DTM, -8), 'levier', 'steel');
+          add(head, at(new THREE.BoxGeometry(12, 7, 10), x + dx, LY + 10, LZ - 1.5), 'levier', 'graph');             // coulisse de guidage
+          [-2.4, 0, 2.4].forEach(o => add(head, at(coilGeo.clone(), x + dx + o, LY - 31, LZ + 15), 'levier', 'steel'));     // ressort de rappel, en torsion
+          add(head, seg([x + dx - 3.4, LY - 27, LZ + 12.5], [x + dx - 3.4, LY - 20, LZ + 5], 1.1, 6), 'levier', 'steel');
+          add(head, seg([x + dx + 3.4, LY - 35, LZ + 17.5], [x + dx + 3.4, LY - 44, LZ + 27], 1.1, 6), 'levier', 'steel');
+        }
+        valves.push({ g: v, sp, fol, lev, s, i, win });
+        // came : le bossage pointe vers le rouleau du linguet (échappement) ou vers le galet du levier (admission) au milieu de la fenêtre d'ouverture
+        const toward = s > 0 ? Math.atan2(LZ - 8 - CIZ, LY - DTM - CIY) : Math.PI;
+        add(cams[s > 0 ? 0 : 1], prof(lobe(toward - (FIRE[i] + (win[0] + win[1]) / 2) / 2 * Math.PI / 180, (win[1] - win[0]) / 4 * Math.PI / 180), x + dx - 5.5, x + dx + 5.5), 'aac', 'steel');
+      });
+    });
+    // Injecteur central, légèrement incliné vers l'admission, coiffé par la rampe
+    const iA = [x, DECK + 9.5, 3], iB = [x, DECK + 188, 9];
+    add(head, seg(iA, P3(iA, iB, .14), 3.4, 12), 'inj', 'steel');
+    add(head, seg(P3(iA, iB, .14), P3(iA, iB, .82), 7, 16), 'inj', 'green');
+    add(head, seg(P3(iA, iB, .82), P3(iA, iB, .93), 9, 16), 'inj', 'black');
+    add(head, seg(P3(iA, iB, .93), iB, 5.5, 12), 'inj', 'steel');
+    add(head, at(new THREE.BoxGeometry(12, 9, 13), x + 12, DECK + 160, 9), 'inj', 'black');
+    // Bougie inclinée vers l'échappement, bobine au-dessus
+    const sA = [x, DECK + 8, -6], sB = [x, DECK + 200, -24];
+    add(head, seg(sA, P3(sA, sB, .1), 5.5, 12), 'bougie', 'steel');
+    add(head, seg(P3(sA, sB, .1), P3(sA, sB, .2), 8, 6), 'bougie', 'steel');
+    add(head, seg(P3(sA, sB, .2), P3(sA, sB, .36), 5, 12), 'bougie', 'white');
+    add(cover, seg(P3(sA, sB, .33), P3(sA, sB, .82), 8.5, 14), 'bobine', 'rubber');
+    add(cover, seg(P3(sA, sB, .82), sB, 12, 20), 'bobine', 'black');
+    add(cover, at(new THREE.BoxGeometry(25, 9, 30), x, DECK + 203, -27), 'bobine', 'black');
+    add(cover, at(new THREE.BoxGeometry(13, 8, 13), x, DECK + 202, -47), 'bobine', 'graph');
+  });
+  // Arbre à excentriques : profil en spirale sur 253°, roue à vis sans fin au milieu, servomoteur à l'extérieur
+  const ecc = new THREE.Group(); ecc.position.set(0, LY, EZ); head.add(ecc);
+  add(ecc, cx(6.5, 394 + 2 * D), 'excen', 'steel');
+  const spi = []; for (let a = 0; a < 360; a += 6) { const rr = RHO0 + DZMAX * (a <= 253 ? a / 253 : (360 - a) / 107), t = a * Math.PI / 180; spi.push([rr * Math.sin(t), rr * Math.cos(t)]); }
+  CYLX.forEach(x => [-19.5, 19.5].forEach(dx => add(ecc, prof(spi, x + dx - 5, x + dx + 5), 'excen', 'steel')));
+  MB.filter(mx => mx).forEach(mx => add(ecc, at(cx(9, 12), mx, 0, 0), 'excen', 'brass'));
+  add(ecc, gearGeo(17, 28, 10, 1.4), 'excen', 'brass');
+  add(head, seg([0, LY + 22.5, EZ - 14], [0, LY + 22.5, EZ + 32], 4.5, 12), 'servo', 'brass');      // vis sans fin
+  det(cover, at(new THREE.BoxGeometry(36, 19, 40), 0, LY + 23, EZ + 13), 'servo', 'alu');             // carter de la vis
+  add(head, seg([0, LY + 22.5, EZ + 32], [0, LY + 22.5, EZ + 90], 17, 24), 'servo', 'dark');
+  add(head, seg([0, LY + 22.5, EZ + 90], [0, LY + 22.5, EZ + 98], 13, 20), 'servo', 'black');
+  add(head, at(new THREE.BoxGeometry(18, 13, 22), 0, LY + 42, EZ + 74), 'servo', 'black');
+  add(head, at(hexg(5, 5, 'z'), 0, LY + 22.5, EZ + 100.5), 'servo', 'steel');                        // six pans de réglage manuel
+
+  // ── Injection : pompe haute pression sur l'arbre d'échappement, rampe directe ─
+  const RY = DECK + 196.5, RZ = 9, PX = 168 + D;
+  [-1, 1].forEach(q => {                 // deux tronçons de trois injecteurs, reliés par un tube
+    add(fuel, at(cx(8.5, 2 * SP + 44), q * 1.5 * SP, RY, RZ), 'rampe', 'inox');
+    [-1, 1].forEach(e => add(fuel, at(cx(9.5, 8), q * 1.5 * SP + e * (SP + 22), RY, RZ), 'rampe', 'dark'));
+  });
+  add(fuel, tube([[-22, RY, RZ], [-10, RY + 12, RZ + 4], [10, RY + 12, RZ + 4], [22, RY, RZ]], 2.8, false, 20), 'rampe', 'steel');
+  add(fuel, at(new THREE.CylinderGeometry(6, 6, 18, 12), -1.5 * SP - 40, RY + 14, RZ), 'rampe', 'black');      // capteur de pression de rampe
+  CYLX.forEach(x => add(fuel, at(new THREE.BoxGeometry(22, 6, 22), x, RY - 6, RZ), 'rampe', 'inox'));
+  const tap = add(head, new THREE.CylinderGeometry(9, 9, 14, 16), 'pompe', 'steel'); tap.position.set(PX, CEY + 25.5, CEZ);      // poussoir à galet
+  add(fuel, at(lathe([[11, DECK + 161], [18, DECK + 165], [18, DECK + 204], [12, DECK + 212], [0, DECK + 212]], 28), PX, 0, CEZ), 'pompe', 'alu');
+  add(fuel, at(cz(9, 30), PX, DECK + 190, CEZ - 26), 'pompe', 'black');      // électrovanne de dosage
+  add(fuel, tube([[PX, DECK + 198, CEZ + 16], [PX + 6, DECK + 210, -10], [PX + 2, DECK + 208, 2], [PX - 8, RY, RZ]], 2.8, false, 24), 'pompe', 'steel');
+  add(fuel, tube([[PX + 16, DECK + 186, CEZ], [214 + D, DECK + 180, CEZ - 22], [238 + D, DECK + 150, CEZ - 42], [252 + D, DECK + 100, CEZ - 46]], 5, false, 24), 'pompe', 'rubber');
+  [0, 1].forEach(k => add(cover, at(cx(13, 22), XB1 + 6, k ? CEY : CIY, k ? CEZ : CIZ), 'vanos', 'black'));      // électroaimants de commande des VANOS
+
+  // ── Volant et démarreur ───────────────────────────────────────
+  const fly = new THREE.Group(); fly.position.x = 258 + D; flyG.add(fly);
+  add(fly, latheX([[40, 0], [142, 0], [142, 30], [120, 34], [70, 34], [60, 22], [40, 22]], 64), 'volant', 'dark');
+  add(fly, at(gearGeo(144, 110, 12, 2), 8, 0, 0), 'volant', 'steel');
+  for (let i = 0; i < 8; i++) { const a = i / 8 * 2 * Math.PI; add(fly, at(cx(7, 3, 10), 35, Math.cos(a) * 54, Math.sin(a) * 54), 'volant', 'steel'); }
+  for (let i = 0; i < 6; i++) { const a = (i + .5) / 6 * 2 * Math.PI; add(fly, at(cx(11, 2, 14), 35, Math.cos(a) * 100, Math.sin(a) * 100), 'volant', 'rubber'); }
+  const st = new THREE.Group(); st.userData.clip = true; flyG.add(st);
+  add(st, at(cx(26, 120), 185 + D, -30, 158), 'demar', 'dark');
+  add(st, at(cx(28, 10), 236 + D, -30, 158), 'demar', 'alu');
+  add(st, at(cx(15, 80), 195 + D, 6, 168), 'demar', 'steel');
+  add(st, at(gearGeo(12, 10, 16, 2), 266 + D, -30, 158), 'demar', 'steel');
+
+  // ── Façade avant : poulie, courroie, accessoires ───────────────
+  const XF = -250 - D, ALT = [45, 178, 27], AC = [-60, 170, 30], WP = [125, -70, 45], TN = [147, 60, 26];
+  const pul = pulley(front, 'poulie', XF, 0, 0, 80, 30);
+  add(pul, at(cx(86, 12, 48), 18, 0, 0), 'poulie', 'dark');
+  const pAlt = pulley(acc, 'access', XF, ALT[0], ALT[1], ALT[2], 28), pAc = pulley(acc, 'access', XF, AC[0], AC[1], AC[2], 28),
+        pWp = pulley(acc, 'pompeE', XF, WP[0], WP[1], WP[2], 28), pTn = pulley(acc, 'access', XF, TN[0], TN[1], TN[2], 26);
+  const bg = tube(dense(hull([[0, 0, 81.5], ALT.slice(0, 2).concat(ALT[2] + 1.5), AC.slice(0, 2).concat(AC[2] + 1.5), WP.slice(0, 2).concat(WP[2] + 1.5)]), 8).map(p => [0, p[0], p[1]]), 1.8, true, 220);
+  bg.scale(6.5, 1, 1); add(acc, at(bg, XF, 0, 0), 'access', 'rubber');
+  add(acc, at(latheX([[20, -50], [46, -46], [54, -30], [54, 30], [46, 46], [20, 50]], 36), XF + 68, ALT[0], ALT[1]), 'access', 'alu');
+  add(acc, at(cx(55.5, 26, 36), XF + 68, ALT[0], ALT[1]), 'access', 'copper');
+  add(acc, at(latheX([[18, -66], [44, -62], [48, -50], [48, 56], [40, 66], [18, 66]], 32), XF + 84, AC[0], AC[1]), 'access', 'alu');
+  add(acc, seg([XF + 30, TN[0], TN[1]], [XF + 60, ALT[0] + 40, ALT[1] - 30], 9), 'access', 'dark');
+  add(acc, at(latheX([[20, -18], [50, -18], [56, 0], [50, 18], [20, 18]], 32), XF + 34, WP[0], WP[1]), 'pompeE', 'alu');
+  add(acc, seg([XF + 34, WP[0] + 20, WP[1] - 30], [XF + 60, WP[0] + 70, WP[1] - 50], 17), 'pompeE', 'alu');
+  add(acc, seg([-150 - D, 96, 140], [-150 - D, 206, 152], 37, 28), 'filtre', 'alu');
+  add(acc, seg([-150 - D, 206, 152], [-150 - D, 222, 153.7], 40, 28), 'filtre', 'black');
+  add(acc, at(new THREE.BoxGeometry(84, 72, 34), -78 - D, 112, 143), 'filtre', 'alu');
+
+  // ── Côté échappement (Z<0) : collecteur à deux canaux, turbo twin-scroll, catalyseur ─
+  const TY = DECK - 45, TZ = -168;
+  CYLX.forEach(x => {
+    add(exh, seg([x, DECK + 50, -88], [x, DECK + 46, -124], 16, 20), 'collE', 'iron');
+    add(exh, at(new THREE.BoxGeometry(52, 46, 9), x, DECK + 50, -94.5), 'collE', 'iron');
+    [[-20, 18], [20, -18]].forEach(q => add(exh, at(hexg(5, 7, 'z'), x + q[0], DECK + 50 + q[1], -101), 'collE', 'steel'));
+    add(exh, at(new THREE.SphereGeometry(16, 16, 12), x, DECK + 46, -124), 'collE', 'iron');
+  });
+  // canal des cylindres 1 à 3, puis canal des cylindres 4 à 6 : ils ne se rejoignent qu'à l'entrée de la turbine
+  [[[CYLX[0], DECK + 46, -124], [-200, DECK + 46, -146], [-110, DECK + 45, -160], [-30, DECK + 40, -165], [18, DECK + 26, -167], [29, TY + 44, TZ]],
+   [[CYLX[1], DECK + 46, -124], [-116, DECK + 44, -148], [-40, DECK + 39, -163], [14, DECK + 25, -167], [29, TY + 44, TZ]],
+   [[CYLX[2], DECK + 46, -124], [-40, DECK + 30, -144], [2, DECK + 10, -160], [29, TY + 44, TZ]],
+   [[CYLX[3], DECK + 46, -124], [44, DECK + 30, -146], [40, DECK + 12, -160], [47, TY + 44, TZ]],
+   [[CYLX[4], DECK + 46, -124], [124, DECK + 38, -148], [84, DECK + 22, -165], [47, TY + 44, TZ]],
+   [[CYLX[5], DECK + 46, -124], [210, DECK + 43, -148], [140, DECK + 32, -163], [76, DECK + 16, -168], [47, TY + 44, TZ]]
+  ].forEach((p, i) => add(exh, tube(p, 15, false, 40), 'collE', i === 2 || i === 3 ? 'iron' : 'inox'));
+  add(exh, at(new THREE.BoxGeometry(52, 14, 46), 38, TY + 47, TZ), 'collE', 'iron');
+  add(exh, at(new THREE.BoxGeometry(3, 16, 42), 38, TY + 47, TZ), 'collE', 'steel');      // cloison entre les deux canaux
+  add(exh, at(torX(38, 23), 38, TY, TZ), 'turbo', 'iron');
+  add(exh, at(cx(36, 44), 38, TY, TZ), 'turbo', 'iron');
+  add(exh, at(latheX([[30, 0], [36, 14], [40, 34]], 28), 60, TY, TZ), 'turbo', 'iron');
+  add(exh, at(cx(27, 52), -4, TY, TZ), 'turbo', 'cast');
+  add(exh, at(torX(44, 19), -46, TY, TZ), 'turbo', 'alu');
+  add(exh, at(cx(40, 30), -46, TY, TZ), 'turbo', 'alu');
+  add(exh, at(latheX([[30, -34], [27, -6], [34, 0]], 28), -62, TY, TZ), 'turbo', 'alu');
+  add(exh, tube([[-46, TY - 44, TZ - 2], [-52, TY - 80, TZ + 4], [-90, TY - 112, TZ + 20], [-150, TY - 120, TZ + 36]], 19, false, 28), 'turbo', 'alu');
+  add(exh, tube([[-96, TY, TZ], [-150, TY + 4, TZ - 4], [-205 - D, TY + 26, TZ + 10], [-250 - D, TY + 40, TZ + 40]], 30, false, 28), 'turbo', 'black');
+  add(exh, at(new THREE.BoxGeometry(52, 44, 40), -8, TY - 58, TZ - 22), 'turbo', 'black');      // actionneur électrique de la soupape de décharge
+  add(exh, seg([18, TY - 50, TZ - 22], [58, TY - 34, TZ - 44], 3.5, 8), 'turbo', 'steel');
+  add(exh, at(cx(7, 10), 60, TY - 34, TZ - 44), 'turbo', 'steel');
+  const comp = new THREE.Group(); comp.position.set(-80, TY, TZ); exh.add(comp);
+  add(comp, latheX([[3, -12], [8, -6], [10, 6]], 16), 'turbo', 'inox');
+  for (let i = 0; i < 9; i++) { const a = i / 9 * 2 * Math.PI, b = add(comp, new THREE.BoxGeometry(14, 17, 1.6), 'turbo', 'inox'); b.position.set(0, Math.cos(a) * 17, Math.sin(a) * 17); b.rotation.set(a, 0, .5); }
+  const CA = [108, TY - 14, TZ - 30], CB = [236, TY - 92, TZ - 30];
+  add(exh, tube([[80, TY, TZ], [96, TY - 4, TZ - 6], CA], 34, false, 16), 'depol', 'inox');
+  add(exh, seg(CA, CB, 50, 40), 'depol', 'inox');
+  [.06, .47, .53, .94].forEach(t => add(exh, seg(P3(CA, CB, t - .02), P3(CA, CB, t + .02), 52, 40), 'depol', 'steel'));      // deux monolithes
+  add(exh, tube([CB, [262 + D, TY - 110, TZ - 34], [310 + D, TY - 150, TZ - 40], [390 + D, TY - 190, TZ - 40]], 29, false, 28), 'depol', 'inox');
+
+  // ── Côté admission (Z>0) : répartiteur à quatre conduits, boîtier papillon ─
+  const IY = DECK + 50, IZ = 152;
+  add(inl, at(latheX([[0, -196 - D], [26, -192 - D], [30, -170 - D], [30, 176 + D], [22, 192 + D], [0, 194 + D]], 32), 0, IY, IZ), 'collA', 'black');
+  add(inl, at(new THREE.BoxGeometry(2 * H - 90, 62, 46), 0, IY - 8, IZ + 40), 'echang', 'alu');      // échangeur air-eau logé dans le répartiteur
+  for (let x = -H + 60; x <= H - 60; x += 9) add(inl, at(new THREE.BoxGeometry(1.6, 58, 48), x, IY - 8, IZ + 40), 'echang', 'inox');
+  [-1, 1].forEach(q => add(inl, tube([[q * (H - 70), IY - 30, IZ + 62], [q * (H - 40), IY - 60, IZ + 70], [q * (H - 30), IY - 110, IZ + 60]], 9, false, 16), 'echang', 'rubber'));
+  CYLX.forEach(x => add(inl, tube([[x, IY + 12, IZ - 6], [x, IY + 42, IZ - 28], [x, IY + 32, 108], [x, IY + 4, 90]], 19, false, 24), 'collA', 'black'));
+  add(inl, at(cx(33, 44), -214 - D, IY, IZ), 'collA', 'alu');
+  add(inl, at(new THREE.BoxGeometry(40, 46, 36), -214 - D, IY + 46, IZ + 6), 'collA', 'black');
+  add(inl, tube([[-236 - D, IY, IZ], [-270 - D, IY - 6, IZ + 4], [-300 - D, IY - 40, IZ + 10]], 30, false, 20), 'collA', 'black');
+
+  // ── Détails de fonderie, visserie, supports, durites et faisceaux ─
+  [-1, 1].forEach(s => {
+    for (let x = XB0 + 25; x <= XB1 - 40; x += 48.75) det(block, at(new THREE.BoxGeometry(7, 70, 7), x, -13, s * 129), 'bloc', 'cast');
+    det(block, at(new THREE.BoxGeometry(XB1 - XB0 - 14, 7, 7), (XB0 + XB1) / 2, 25, s * 128), 'bloc', 'cast');
+    det(block, at(new THREE.BoxGeometry(XB1 - XB0 - 14, 6, 6), (XB0 + XB1) / 2, 122, s * 81.5), 'bloc', 'cast');
+    for (let i = 0; i < Math.round((XB1 - XB0 - 65) / 48.75); i++) { const g = new THREE.BoxGeometry(84, 5, 6); g.rotateZ((i % 2 ? 1 : -1) * .96); det(block, at(g, XB0 + 25 + 48.75 * (i + .5), -13, s * 129), 'bloc', 'cast'); }
+    MB.forEach(mx => det(block, at(new THREE.CylinderGeometry(11, 13, DECK - GJ - 96, 12), mx, (DECK - GJ + 96) / 2, s * 79), 'bloc', 'cast'));
+    CYLX.forEach((x, i) => { const g = new THREE.BoxGeometry(96, 5, 5); g.rotateZ((i % 2 ? 1 : -1) * .62); det(block, at(g, x, 176, s * 81.5), 'bloc', 'cast'); });
+    [[-170, 60], [-60, 66], [70, 60], [150, 64], [-120, -40], [110, -44]].forEach(q => {
+      const z = q[1] > 40 ? 112 - (q[1] - 52) * .78 : 130;
+      det(block, at(cz(9, 8), q[0], q[1], s * z), 'bloc', 'cast'); det(block, at(cz(4, 9), q[0], q[1], s * (z + .6)), 'bloc', 'rubber');
+    });
+    MB.forEach(mx => det(head, at(new THREE.CylinderGeometry(8, 9.5, 30, 10), mx, DECK + 18, s * 91), 'culasse', 'alu'));
+    for (let x = XB0 + 25; x <= XB1 - 25; x += 40.5) det(cover, at(new THREE.BoxGeometry(5, s > 0 ? 40 : 26, 5), x, DECK + (s > 0 ? 131 : 124), s > 0 ? 91.5 : -85.5), 'couvre', 'black');
+    for (let x = XB0 + 20; x <= XB1 - 14; x += 46.7) det(block, at(hexg(5, 7, 'y'), x, -65.5, s * 121), 'bloc', 'steel');
+    det(block, seg([20, 22, s * 122], [20, -8, s * 206], 21, 20), 'support', 'alu');
+    det(block, at(new THREE.CylinderGeometry(37, 37, 34, 28), 20, -34, s * 213), 'support', 'rubber');
+    det(block, at(new THREE.CylinderGeometry(31, 31, 8, 28), 20, -13, s * 213), 'support', 'steel');
+    det(block, at(hexg(9, 10, 'y'), 20, -5, s * 213), 'support', 'steel');
+    MB.forEach(mx => det(cover, at(hexg(5.5, 6, 'y'), mx, coverY(s > 0 ? 62 : -72) + 1.5, s > 0 ? 62 : -72), 'couvre', 'steel'));
+  });
+  casing(block, prof(arc(0, 0, 188, -52, 232, 40), XB1 - 2, XB1 + 12, 2), 'bloc', 'cast');
+  for (let a = -40; a <= 220; a += 32.5) det(block, at(hexg(8, 8, 'x'), XB1 - 3, 174 * Math.sin(a * Math.PI / 180), 174 * Math.cos(a * Math.PI / 180)), 'bloc', 'steel');
+  casing(block, prof([[-124, -62], [124, -62], [128, -48], [128, 22], [112, 52], [84, 88], [80, 150], [-80, 150], [-84, 88], [-112, 52], [-128, 22], [-128, -48]].map(p => [p[0] * .94, p[1] * .96]), XB0 - 9, XB0 + 2, 2), 'bloc', 'alu');
+  det(block, at(torX(31, 4), XB0 - 9, 0, 0), 'bloc', 'rubber');
+  det(head, at(torX(11, 3.5), XB0 - 3, CEY, CEZ), 'culasse', 'steel');
+  det(head, at(torX(11, 3.5), XB0 - 3, DECK + 90, 52), 'culasse', 'steel');
+  MB.forEach(mx => det(cover, at(new THREE.BoxGeometry(8, 4, 46), mx, CT + 1.5, 40), 'couvre', 'black'));
+  CYLX.forEach(x => { det(cover, at(torY(10.5, 3), x, CT + .5, 8.5), 'couvre', 'black'); det(cover, at(torY(14, 3), x, coverY(-22) + .5, -22), 'couvre', 'black'); });
+  det(cover, at(new THREE.CylinderGeometry(22, 24, 12, 14), -186 - D, CT + 6, 46), 'couvre', 'black');      // bouchon de remplissage d'huile
+  det(cover, at(new THREE.CylinderGeometry(15, 15, 5, 14), -186 - D, CT + 14, 46), 'couvre', 'black');
+  det(cover, at(new THREE.BoxGeometry(330 + 2 * D, 10, 12), 6, coverY(-58) + 4, -58), 'couvre', 'black');
+  add(cover, tube(CYLX.map(x => [x, DECK + 204, -56]).concat([[196 + D, DECK + 186, -64], [236 + D, DECK + 150, -70]]), 2.4, false, 60), 'bobine', 'rubber');      // faisceau des bobines
+  add(exh, tube([[-150 - D, coverY(-62) + 2, -62], [-198 - D, DECK + 148, -96], [-206 - D, TY + 74, TZ + 24], [-198 - D, TY + 34, TZ + 8]], 7.5, false, 24), 'couvre', 'rubber');      // dégazage vers l'entrée du compresseur
+  for (let z = -90; z <= 90; z += 30) det(sump, at(new THREE.BoxGeometry(150, 6, 4), -108, -202, z), 'carter', 'cast');
+  [-1, 1].forEach(s => {
+    det(sump, at(new THREE.BoxGeometry(XB1 - XB0 - 8, 7, 13), (XB0 + XB1) / 2, -65.5, s * 118), 'carter', 'cast');
+    det(sump, at(new THREE.BoxGeometry(8, 7, 236), s < 0 ? XB0 + 5 : XB1 - 5, -65.5, 0), 'carter', 'cast');
+    for (let x = XB0 + 25; x <= XB1 - 15; x += 41.5) { const bot = x < -30 ? -200 : x < 60 ? -200 + (x + 30) / 90 * 50 : -150; det(sump, at(new THREE.BoxGeometry(5, -70 - bot - 6, 5), x, (-70 + bot + 6) / 2, s * 113.5), 'carter', 'cast'); }
+  });
+  det(sump, at(hexg(9, 8, 'y'), -60, -203, 46), 'carter', 'steel');
+  det(sump, at(new THREE.CylinderGeometry(20, 20, 8, 20), -130, -203, -42), 'carter', 'black');
+  add(exh, tube([[0, 150, -82], [-2, TY + 62, -112], [-4, TY + 44, TZ + 12], [-4, TY + 27, TZ]], 3, false, 20), 'turbo', 'steel');      // arrivée d'huile du palier
+  add(exh, tube([[-4, TY - 26, TZ], [-4, TY - 72, TZ + 16], [-4, 58, -126]], 9, false, 16), 'turbo', 'steel');                           // retour d'huile
+  [[-14, 1], [6, -1]].forEach(q => add(exh, tube([[q[0], TY + q[1] * 12, TZ + 24], [q[0] - 10, TY + q[1] * 20, TZ + 50], [q[0] - 30, 150 + q[1] * 14, -128]], 5, false, 16), 'turbo', 'rubber'));      // palier refroidi par eau
+  [[.03, -14], [.97, 12]].forEach(q => {      // sondes lambda amont et aval
+    const c = P3(CA, CB, q[0]);
+    add(exh, at(hexg(8, 16, 'y'), c[0], c[1] + 55, c[2]), 'depol', 'steel');
+    add(exh, tube([[c[0], c[1] + 63, c[2]], [c[0] + q[1], c[1] + 110, c[2] + 34], [c[0] + q[1] * 2, DECK + 40, -106]], 2.6, false, 16), 'depol', 'rubber');
+  });
+  CYLX.concat(MB.slice(1, -1)).forEach(x => add(inl, at(cx(31.6, 4), x, IY, IZ), 'collA', 'black'));
+  add(inl, at(new THREE.BoxGeometry(44, 50, 42), 206 + D, IY - 8, IZ), 'collA', 'black');
+  add(inl, at(new THREE.BoxGeometry(22, 16, 22), 91, IY + 34, IZ + 6), 'collA', 'black');
+  add(acc, at(cx(46, 16), XF + 124, ALT[0], ALT[1]), 'access', 'black');
+  for (let i = 0; i < 10; i++) { const a = i / 10 * 2 * Math.PI; add(acc, at(cx(5, 3, 10), XF + 19.5, ALT[0] + Math.cos(a) * 40, ALT[1] + Math.sin(a) * 40), 'access', 'rubber'); }
+  add(acc, at(cx(36, 5), XF + 15, AC[0], AC[1]), 'access', 'steel');
+  [0, 24].forEach(d => add(acc, seg([XF + 130 + d, AC[0] + 40, AC[1]], [XF + 130 + d, AC[0] + 64, AC[1] + 6], 8, 12), 'access', 'alu'));
+  add(acc, at(cx(22, 26), XB0 - 12, DECK + 60, -40), 'pompeE', 'alu');
+  add(acc, tube([[XB0 - 22, DECK + 60, -40], [XB0 - 60, DECK + 70, -44], [XB0 - 115, DECK + 58, -58], [XB0 - 160, DECK + 28, -66]], 16, false, 24), 'pompeE', 'rubber');
+  add(acc, tube([[XF + 40, WP[0] - 8, WP[1] - 46], [XF + 34, WP[0] - 30, WP[1] - 92], [XF - 16, WP[0] - 62, WP[1] - 122], [XF - 90, WP[0] - 84, WP[1] - 122]], 16, false, 24), 'pompeE', 'rubber');
+
+  for (let a = 30; a < 360; a += 60) { const t = a * Math.PI / 180, g = new THREE.BoxGeometry(4, 6, 44); g.rotateX(-t); det(block, at(g, XB0 - 10, 62 * Math.sin(t), 62 * Math.cos(t)), 'bloc', 'alu'); }
+  // Faces usinées : bride d'admission à quatre conduits, sorties d'échappement, portée du module de filtre à huile
+  function plate(pts, holes, z0, z1) {
+    const sh = new THREE.Shape(); pts.forEach((p, i) => i ? sh.lineTo(p[0], p[1]) : sh.moveTo(p[0], p[1]));
+    holes.forEach(h => { const e = new THREE.Path(); e.absellipse(h[0], h[1], h[2], h[3] || h[2], 0, 2 * Math.PI, true, 0); sh.holes.push(e); });
+    const g = new THREE.ExtrudeGeometry(sh, { depth: Math.abs(z1 - z0), bevelEnabled: false, curveSegments: 16 }); g.translate(0, 0, Math.min(z0, z1)); return g;
+  }
+  const ports = CYLX.map(x => [x, DECK + 54, 26, 15]), fl = [];
+  ports.forEach(p => arc(p[0], p[1], 36, 150, 30, 8).forEach(q => fl.push(q))); ports.slice().reverse().forEach(p => arc(p[0], p[1], 36, -30, -150, 8).forEach(q => fl.push(q)));
+  det(head, plate(fl, ports, 94.2, 99), 'culasse', 'cut'); det(head, at(new THREE.BoxGeometry(N * SP + 8, 36, 1), 0, DECK + 54, 95), 'culasse', 'rubber');
+  CYLX.forEach(x => {
+    det(head, plate([[x - 27, DECK + 28], [x + 27, DECK + 28], [x + 27, DECK + 72], [x - 27, DECK + 72]], [[x, DECK + 50, 17, 13]], -97, -94), 'culasse', 'cut');
+    det(head, at(new THREE.BoxGeometry(40, 30, 1), x, DECK + 50, -95), 'culasse', 'rubber');
+  });
+  det(block, plate([[-196, 100], [-150, 92], [-96, 100], [-90, 150], [-100, 196], [-150, 204], [-196, 190]].map(p => [p[0] - D, p[1]]), [[-170, 172, 11], [-128, 170, 14, 11], [-150, 130, 13], [-112, 126, 9], [-178, 118, 8]].map(h => [h[0] - D].concat(h.slice(1))), 80.5, 86), 'bloc', 'cut');
+  det(block, at(new THREE.BoxGeometry(96, 100, 1), -146 - D, 148, 81.2), 'bloc', 'rubber');
+  add(acc, at(new THREE.BoxGeometry(88, 84, 42), -146 - D, 150, 108), 'filtre', 'alu');
+  det(head, at(new THREE.BoxGeometry(3, 54, 66), XB0 - 1.9, DECK + 58, -32), 'culasse', 'cut');
+  [[-12, 76], [-52, 76], [-32, 40]].forEach(q => det(head, at(cx(5, 1.2, 12), XB0 - 3.6, DECK + q[1], q[0]), 'culasse', 'rubber'));
+
+  // ── Joint de culasse : trois tôles d'acier percées aux alésages ─
+  const gs = new THREE.Shape();
+  [[XB0 + 1, -81.5], [XB1 - 1, -81.5], [XB1 - 1, 81.5], [XB0 + 1, 81.5]].forEach((p, i) => i ? gs.lineTo(p[0], p[1]) : gs.moveTo(p[0], p[1]));
+  const hole = (x, z, r) => { const h = new THREE.Path(); h.absarc(x, z, r, 0, 2 * Math.PI, true); gs.holes.push(h); };
+  CYLX.forEach(x => hole(x, 0, 41.5));
+  MB.forEach(mx => [-62, 62].forEach(z => hole(mx, z, 6.5)));
+  const gh = new THREE.Path(); [[200 + D, -46], [233 + D, -46], [233 + D, 46], [200 + D, 46]].forEach((p, i) => i ? gh.lineTo(p[0], p[1]) : gh.moveTo(p[0], p[1])); gs.holes.push(gh);
+  const gg = new THREE.ExtrudeGeometry(gs, { depth: GJ - .2, bevelEnabled: false, curveSegments: 24 }); gg.rotateX(Math.PI / 2); gg.translate(0, DECK - .1, 0);
+  det(block, gg, 'joint', 'graph');
+  [[XB0 + 1, CYLX[0] - 41.5]].concat(CYLX.slice(1).map((x, i) => [CYLX[i] + 41.5, x - 41.5]), [[CYLX[N - 1] + 41.5, 200 + D], [233 + D, XB1 - 1]]).forEach(q => rect(block, 'joint', 'graph', q[0], q[1], DECK - GJ, DECK));
+
+  // ── Faces de coupe (plan longitudinal Z = 0), visibles en mode écorché ─
+  rect(block, 'bloc', 'cut', XB0, -H + 11, 28, 86); rect(block, 'bloc', 'cut', XB0, CYLX[0] - 41.4, 86, DECK - GJ); rect(block, 'bloc', 'cut', XB0, XB0 + 8, -62, -26);
+  MB.slice(1, -1).forEach(mx => { rect(block, 'bloc', 'cut', mx - 11, mx + 11, 28, 86); rect(block, 'bloc', 'cut', mx - 4.1, mx + 4.1, 86, DECK - GJ); });
+  rect(block, 'bloc', 'cut', H - 11, H + 11, 28, 86); rect(block, 'bloc', 'cut', CYLX[N - 1] + 41.4, 196 + D, 86, DECK - GJ);
+  rect(block, 'bloc', 'cut', XB1 - 4, XB1, 50, DECK - GJ); rect(block, 'bloc', 'cut', XB1 - 4, XB1, -62, -50);
+  for (let i = 0; i <= N; i++) {         // le plan de coupe suit l'arête du toit de chambre : voile plein entre deux cylindres, toit au-dessus de chaque alésage
+    const a = i ? CYLX[i - 1] : XB0, b = i < N ? CYLX[i] : 196 + D;
+    rect(head, 'culasse', 'cut', a + (i ? 41 : 0), b - (i < N ? 41 : 0), DECK, DECK + 58);
+    if (i) rect(head, 'culasse', 'cut', a + 9.5, a + 41, DECK + RIDGE, DECK + 58);
+    if (i < N) rect(head, 'culasse', 'cut', b - 41, b - 9.5, DECK + RIDGE, DECK + 58);
+    rect(cover, 'couvre', 'cutP', i ? CYLX[i - 1] + 11.5 : XB0 + 2, i < N ? CYLX[i] - 11.5 : XB1 - 2, CT - 5, CT);
+  }
+  MB.forEach(mx => rect(head, 'culasse', 'cut', mx - 8, mx + 8, DECK + 58, DECK + 104));
+  rect(head, 'culasse', 'cut', XB0, XB0 + 8, DECK + 58, DECK + 108); rect(head, 'culasse', 'cut', XB1 - 4, XB1, DECK, DECK + 108);
+  rect(cover, 'couvre', 'cutP', XB0 + 2, XB0 + 7, DECK + 108, CT); rect(cover, 'couvre', 'cutP', XB1 - 7, XB1 - 2, DECK + 108, CT);
+  [[XB0 + 5, -62], [XB0 + 5, -175], [XB0 + 27, -198], [-30, -198], [60, -148], [XB1 - 4, -148], [XB1 - 4, -62]].forEach((p, i, l) => { if (i) cap(sump, 'carter', 'cutD', l[i - 1], p, 5); });
+
+  // ── Animation ─────────────────────────────────────────────────
+  const groups = { block, sump, head, cover, fuel, rear, flyG, front, acc, exh, inl };
+  const win = (c, a, b) => c > a && c < b ? Math.pow(Math.sin(Math.PI * (c - a) / (b - a)), 2) : 0;
+  // load : charge de 0 à 1, que le Valvetronic traduit en levée des soupapes d'admission
+  function update(deg, e, calm, load) {
+    const th = deg * Math.PI / 180; calm = calm || 0;
+    const u = load == null ? 1 : Math.min(1, Math.max(0, load)), g0 = 1 - (LMIN + (LIFT - LMIN) * u) / LIFT, dz = DTM * Math.tan(SW * g0);      // g0 : part de la course de came perdue avant que le patin n'attaque sa rampe
+    crank.rotation.x = th;
+    let firing = 0, since = 999;
+    for (let i = 0; i < N; i++) {
+      const a = th + PHASE[i], s = R * Math.sin(a), y = R * Math.cos(a) + Math.sqrt(L * L - s * s);
+      pistons[i].position.y = y; rods[i].position.y = y; rods[i].rotation.x = Math.asin(-s / L);
+      const c = ((deg - FIRE[i]) % 720 + 720) % 720;
+      glows[i].material.opacity = (1 - calm) * (c < 90 ? .55 * (1 - c / 90) : 0) + calm * (c < 180 ? .16 * Math.pow(Math.sin(Math.PI * c / 180), 2) : 0);
+      sparks[i].material.opacity = (1 - calm) * (c > 706 || c < 8 ? 1 : 0);                                   // étincelle un peu avant le point mort haut
+      sprays[i].material.opacity = ((1 - calm) * .6 + calm * .14) * win(c, 385, 475);                          // injection pendant la descente du piston à l'admission
+      if (c < since) { since = c; firing = i + 1; }      // dernier cylindre allumé
+    }
+    valves.forEach(v => {
+      const c = ((deg - FIRE[v.i]) % 720 + 720) % 720, g = win(c, v.win[0], v.win[1]);
+      const l = v.s > 0 ? LIFT * Math.max(0, g - g0) : LIFT_E * g;
+      v.g.position.y = -l; v.sp.scale.y = (32 - l) / 32; v.fol.rotation.x = v.s * (l / 34 - INC);
+      if (v.lev) { v.lev.rotation.x = SW * (g0 - g); v.lev.position.z = LZ + dz; }
+    });
+    ecc.rotation.x = (270 - 253 * (1 - dz / DZMAX)) * Math.PI / 180;
+    cams[0].rotation.x = cams[1].rotation.x = sCam[0].rotation.x = sCam[1].rotation.x = th / 2;
+    tap.position.y = CEY + 22.5 + 3 * Math.cos(1.5 * th);
+    sCr.rotation.x = fly.rotation.x = pul.rotation.x = th;
+    sI1.rotation.x = sI2.rotation.x = th * 24 / 36; sOil.rotation.x = th * 24 / 30;
+    chLow(th * 24); chUp(th * 13.5); chOil(th * 24);
+    pAlt.rotation.x = th * 80 / ALT[2]; pAc.rotation.x = th * 80 / AC[2]; pWp.rotation.x = th * 80 / WP[2]; pTn.rotation.x = -th * 80 / TN[2];
+    comp.rotation.x = th * 11;
+    head.position.y = e * 190; cover.position.y = e * 300; fuel.position.y = e * 400;
+    sump.position.y = -e * 150; rear.position.x = e * 170; flyG.position.x = e * 300; front.position.x = -e * 120;
+    acc.position.set(-e * 120, 0, e * 100); exh.position.set(0, e * 30, -e * 220); inl.position.set(0, e * 90, e * 230);
+    return firing;
+  }
+  function strokes(deg) { return CYLX.map((_, i) => Math.floor((((deg - FIRE[i]) % 720 + 720) % 720) / 180)); }
+  details.length = 0; caps.length = 0;
+  root.traverse(o => { if (o.userData.role === 'det') details.push(o); if (o.userData.role === 'cap') caps.push(o); });
+  return { root, mats, casMats, casMeshes, clipMats, details, caps, edges, lineMat, linerMat: mats['chemise/steel'], groups, update, strokes, lift: u => LMIN + (LIFT - LMIN) * u };
+}
+/*ENGINE-END*/
+
+(function () {
+  const stage = document.getElementById('stage');
+  i18n.start(['rpmv', 'vtv', 'ang', 'fire', 'per', 'play', 'pn', 'pd', 'parts', 'cyc', 'hint', 'back']);
+  if (!window.THREE) { document.getElementById('err').style.display = 'flex'; return; }
+  const $ = id => document.getElementById(id);
+  const touch = matchMedia('(pointer:coarse)').matches;      // écran tactile : seul le texte d'aide change, le rendu est le même partout
+  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  renderer.outputEncoding = THREE.sRGBEncoding;
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.localClippingEnabled = true;
+  stage.insertBefore(renderer.domElement, stage.firstChild);
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(36, 1, 30, 6000);
+  camera.position.set(-720, 380, 1260);
+  const controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.target.set(10, 95, 0); controls.enableDamping = true; controls.minDistance = 250; controls.maxDistance = 3000;
+
+  // Éclairage de studio : lumière principale avec ombres portées, contre-jour, reflets d'ambiance
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x4d5660, .16));
+  const key = new THREE.DirectionalLight(0xffffff, 1.25); key.position.set(-450, 1000, 800); key.castShadow = true;
+  key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -.001; key.shadow.normalBias = 2.5;
+  const sc = key.shadow.camera; sc.left = sc.bottom = -700; sc.right = sc.top = 700; sc.near = 300; sc.far = 2600; scene.add(key);
+  const fill = new THREE.DirectionalLight(0xdfe8ff, .3); fill.position.set(700, 350, -700); scene.add(fill);
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000), new THREE.ShadowMaterial({ opacity: .22 }));
+  ground.rotation.x = -Math.PI / 2; ground.position.y = -210; ground.receiveShadow = true; scene.add(ground);
+  try {
+    const c = document.createElement('canvas'); c.width = 8; c.height = 256; const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 256);
+    [[0, '#e8ecf0'], [.3, '#9aa3ac'], [.5, '#626a72'], [.62, '#33383d'], [1, '#17191c']].forEach(s => gr.addColorStop(s[0], s[1])); g.fillStyle = gr; g.fillRect(0, 0, 8, 256);
+    const es = new THREE.Scene(); es.add(new THREE.Mesh(new THREE.SphereGeometry(60, 32, 16), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), side: THREE.BackSide })));
+    [[40, 14, 0, 30, 10], [14, 30, -34, 8, 16], [14, 30, 34, 6, -18], [10, 26, 6, 10, 38]].forEach(q => {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(q[0], q[1]), new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide })); m.position.set(q[2], q[3], q[4]); m.lookAt(0, 0, 0); es.add(m);
+    });
+    const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(es, .035).texture; pm.dispose();
+  } catch (err) {}
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = .68;
+
+  const E = buildEngine(THREE);
+  scene.add(E.root);
+
+  function theme() { const cs = getComputedStyle(document.documentElement); scene.background = new THREE.Color(cs.getPropertyValue('--bg').trim() || '#e9edf1'); E.lineMat.color.set(cs.getPropertyValue('--muted').trim() || '#5b6875'); }
+  theme();
+  const mq = matchMedia('(prefers-color-scheme:dark)');
+  if (mq.addEventListener) mq.addEventListener('change', theme); else if (mq.addListener) mq.addListener(theme);
+  new MutationObserver(theme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+  function size() { const w = stage.clientWidth, h = stage.clientHeight; if (!w || !h) return; renderer.setSize(w, h, false); camera.aspect = w / h;
+    camera.fov = Math.min(70, 2 * Math.atan(Math.tan(18 * Math.PI / 180) * Math.max(1, 1.3 / camera.aspect)) * 180 / Math.PI);
+    camera.updateProjectionMatrix();
+  }
+  new ResizeObserver(size).observe(stage); size();
+
+  // Carters : écorchés (coupe longitudinale), fermés, transparents ou masqués
+  const cut = [new THREE.Plane(new THREE.Vector3(0, 0, -1), 0)], none = [];
+  let mode = 'c';
+  function applyMode(v) {
+    mode = v; const solid = v === 'c' || v === 'o';
+    E.casMats.forEach(m => { m.visible = v !== 'h'; m.transparent = v === 't'; m.opacity = v === 't' ? .1 : 1; m.depthWrite = v !== 't'; m.side = v === 't' ? THREE.FrontSide : THREE.DoubleSide; });
+    E.clipMats.forEach(m => { m.clippingPlanes = v === 'c' ? cut : none; m.clipShadows = true; m.needsUpdate = true; });
+    const lm = E.linerMat; lm.transparent = v !== 'c'; lm.opacity = v === 'c' ? 1 : .22; lm.depthWrite = v === 'c'; lm.clippingPlanes = v === 'c' ? cut : none; lm.clipShadows = true; lm.needsUpdate = true;
+    E.casMeshes.forEach(m => { m.castShadow = v === 'o'; });      // coupés, ils ne s'ombrent pas eux-mêmes : pas de rayures sur les faces intérieures
+    E.details.forEach(m => { m.visible = solid; });
+    E.caps.forEach(m => { m.visible = v === 'c'; });
+    E.edges.forEach(l => { l.visible = v === 't'; });
+  }
+  applyMode('c');
+  $('cas').addEventListener('change', e => applyMode(e.target.value));
+
+  // Commandes
+  let rpm = 850, load = 1, explode = 0, playing = !matchMedia('(prefers-reduced-motion:reduce)').matches, deg = 20;
+  const fmt = n => n.toLocaleString(LOCALES[LANG]);
+  const rpmTxt = () => { $('rpmv').textContent = fmt(rpm) + ' ' + tx('tr/min'); };
+  $('rpm').addEventListener('input', e => { rpm = +e.target.value; rpmTxt(); });
+  const vtTxt = () => { $('vtv').textContent = E.lift(load).toLocaleString(LOCALES[LANG], { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' mm'; };      // levée maximale des soupapes d'admission
+  $('vt').addEventListener('input', e => { load = e.target.value / 100; vtTxt(); });
+  $('exp').addEventListener('input', e => { explode = e.target.value / 100; });
+  function setPlay(p) { playing = p; $('play').setAttribute('aria-pressed', p); $('play').textContent = tx(p ? 'En marche' : 'En pause'); }
+  setPlay(playing);
+  $('play').addEventListener('click', () => setPlay(!playing));
+  let perOn = true;
+  $('per').addEventListener('click', () => {
+    perOn = !perOn; $('per').setAttribute('aria-pressed', perOn); $('per').textContent = tx(perOn ? 'Affichés' : 'Masqués');
+    ['exh', 'inl', 'acc', 'fuel', 'flyG'].forEach(k => E.groups[k].visible = perOn);
+  });
+
+  // Tableau du cycle
+  const tb = $('cyc').tBodies[0], cells = [], labs = [];
+  for (let i = 0; i < CYLX.length; i++) { const row = tb.insertRow(); labs.push(row.insertCell()); cells.push(row.insertCell()); }
+
+  // Sélection de pièce
+  let sel = null;
+  const partBtns = {};
+  function paint() { Object.keys(E.mats).forEach(k => E.mats[k].emissive.setHex(sel && k.indexOf(sel + '/') === 0 ? 0x8a3408 : 0)); }      // pièce choisie : lueur orange
+  function select(key) {
+    if (sel && partBtns[sel]) partBtns[sel].setAttribute('aria-pressed', false);
+    sel = key && PARTS[key] ? key : null;
+    $('pn').textContent = tx(sel ? PARTS[sel][0] : 'Aucune');
+    $('pd').textContent = sel ? tx(PARTS[sel][1]) : tx('Cliquez une pièce dans la scène ou choisissez-la ci-dessous.');
+    if (sel) partBtns[sel].setAttribute('aria-pressed', true);
+    paint();
+  }
+  Object.keys(PARTS).forEach(k => {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = PARTS[k][0]; b.setAttribute('aria-pressed', false);
+    b.addEventListener('click', () => select(sel === k ? null : k)); $('parts').appendChild(b); partBtns[k] = b;
+  });
+  const ray = new THREE.Raycaster(), ptr = new THREE.Vector2(); let down = null;
+  renderer.domElement.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
+  renderer.domElement.addEventListener('pointerup', e => {
+    if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > (e.pointerType === 'touch' ? 12 : 5)) return;
+    const r = renderer.domElement.getBoundingClientRect();
+    ptr.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
+    ray.setFromCamera(ptr, camera);
+    const hits = ray.intersectObject(E.root, true).filter(h => {
+      let o = h.object, v = o.isMesh && o.material.visible && !!o.userData.part;
+      if (v && o.material.clippingPlanes && o.material.clippingPlanes.length && h.point.z > .5) v = false;     // partie retirée par la coupe
+      while (o && v) { v = o.visible; o = o.parent; }
+      return v;
+    });
+    const solid = hits.find(h => !h.object.material.transparent) || hits[0];
+    select(solid ? solid.object.userData.part : null);
+  });
+
+  // Textes générés : tout ce que le script écrit est refait ici à chaque changement de langue
+  function relabel() {
+    $('hint').textContent = tx(touch ? 'Glisser pour tourner · pincer pour zoomer · toucher une pièce' : 'Glisser pour tourner · molette pour zoomer · cliquer une pièce');
+    rpmTxt(); vtTxt(); setPlay(playing); $('per').textContent = tx(perOn ? 'Affichés' : 'Masqués');
+    labs.forEach((c, i) => { c.textContent = tx('Cylindre') + ' ' + (i + 1); });
+    Object.keys(partBtns).forEach(k => { partBtns[k].textContent = tx(PARTS[k][0]); });
+    select(sel);
+    const bk = $('back'); if (bk) { bk.href = '../' + (LANG === 'fr' ? '' : '?lang=' + LANG); bk.textContent = '← ' + tx('Moteur thermique, pas à pas'); }
+  }
+  i18n.relabel = relabel; relabel();
+
+  let last = performance.now(), lastTxt = 0;
+  const still = matchMedia('(prefers-reduced-motion:reduce)').matches;
+  function draw() {
+    const flashes = playing ? rpm / 25 / 60 * CYLX.length / 2 : 0;        // combustions par seconde à l'écran
+    const calm = still ? 1 : Math.min(1, Math.max(0, flashes - 1.5));      // au-delà de 1,5 par seconde, on passe à une lueur continue
+    const firing = E.update(deg, explode, calm, load);
+    ground.position.y = -210 - explode * 150; controls.update(); renderer.render(scene, camera); return firing;
+  }
+  function frame(t) {
+    const raw = t - last;
+    const dt = Math.max(0, Math.min(.05, raw / 1000)); last = t;
+    if (playing) deg = (deg + rpm * 6 / 25 * dt) % 720;      // tr/min → °/s, ralenti 25×
+    const firing = draw();
+    if (t - lastTxt > 80) {
+      lastTxt = t;
+      $('ang').textContent = Math.round(deg) + '°';
+      $('fire').textContent = firing || '–';
+      E.strokes(deg).forEach((s, i) => { cells[i].textContent = tx(STROKES[s]); cells[i].parentNode.className = s === 0 ? 'on' : ''; });
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Diesel et essence, côte à côte</title>
+<meta name="description" content="Comparaison pédagogique d'un moteur diesel et d'un moteur à essence de la même famille, BMW B47 et B48 : allumage, charge, compression, injection, couple, dépollution. Français, anglais, allemand.">
+<link rel="stylesheet" href="../fonts/fonts.css">
+<style>
+/* Plan : deux coupes de cylindre animées côte à côte en ouverture, puis les différences une par une, repère à gauche, texte et schéma à droite. */
+:root{--bg:#e9edf1;--panel:#f7f9fb;--ink:#17212b;--muted:#5b6875;--line:#cdd5dd;--accent:#0066B1;--fire:#b9480f;--air:#2f7fc1;--exh:#7b858f;--fuel:#9a7216;--chip:#dfe5eb;
+ --display:"Barlow Condensed","Arial Narrow",sans-serif;--body:"IBM Plex Sans",system-ui,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#10151a;--panel:#171d24;--ink:#e6ebf0;--muted:#94a1ae;--line:#2b3540;--accent:#4a9fdd;--fire:#f08a4b;--air:#6fb3ea;--exh:#8c97a3;--fuel:#d9a441;--chip:#232c36}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#10151a;--panel:#171d24;--ink:#e6ebf0;--muted:#94a1ae;--line:#2b3540;--accent:#4a9fdd;--fire:#f08a4b;--air:#6fb3ea;--exh:#8c97a3;--fuel:#d9a441;--chip:#232c36}
+html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.6 var(--body)}
+h1,h2,h3{font-family:var(--display);font-weight:600;margin:0;text-wrap:balance;letter-spacing:.01em;line-height:1.08;overflow-wrap:break-word}
+p{margin:0 0 12px;max-width:66ch}
+a{color:var(--accent)}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wrap{max-width:1040px;margin:0 auto;padding:0 20px}
+figure{margin:18px 0 6px;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:16px;overflow-x:auto}
+figure svg{display:block;width:100%;height:auto;min-width:520px}
+figcaption{color:var(--muted);font-size:13px;margin-top:10px;max-width:70ch}
+svg text{font-family:var(--body);font-size:12px;fill:currentColor}
+.air{stroke:var(--air)}.exh{stroke:var(--exh)}.fire{stroke:var(--fire)}.fuel{stroke:var(--fuel)}
+.m-air{fill:var(--air)}.m-exh{fill:var(--exh)}.m-fuel{fill:var(--fuel)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+
+<style>
+#top{padding:30px 20px 24px}
+.toprow{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px;flex-wrap:wrap}
+.eyebrow{font:500 15px/1.15 var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.lang{display:flex;flex:0 0 auto;border:1px solid var(--line);border-radius:999px;overflow:hidden;background:var(--panel)}
+.lang button{background:transparent;border:0;margin:0;padding:6px 10px;font:600 14px/1 var(--display);letter-spacing:.06em;color:var(--muted);cursor:pointer;touch-action:manipulation}
+.lang button[aria-pressed=true]{background:var(--accent);color:var(--panel)}
+.lang button:focus-visible{outline-offset:-3px}
+@media (pointer:coarse){.lang button{padding:10px 13px}}
+#back{font-size:14px;text-decoration:none}
+#back:hover{text-decoration:underline}
+#top h1{font-size:clamp(38px,6.4vw,68px);text-transform:uppercase;letter-spacing:.005em;margin-top:10px}
+#top h1 em{font-style:normal;color:var(--accent)}
+:lang(de) #top h1{font-size:clamp(34px,5.6vw,58px)}
+#top .lede{font-size:18px;margin:16px 0 20px;max-width:62ch}
+/* les deux couleurs de la page : ambre pour le diesel, bleu pour l'essence */
+.cD{color:var(--fuel)}.cE{color:var(--accent)}
+#demo{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px}
+#duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+#duo svg{display:block;width:100%;height:auto;max-height:52vh}
+.eng h3{font-size:24px}
+.eng .sub{margin:0;color:var(--muted);font-size:14px;font-variant-numeric:tabular-nums}
+.eng .st{font:600 19px/1.15 var(--display);margin:8px 0 2px}
+.eng .tx{color:var(--muted);font-size:14px;margin:0;min-height:5.4em;max-width:none}
+.ctl{display:flex;align-items:center;gap:10px;margin-top:8px}
+.ctl input[type=range]{flex:1 1 auto;min-width:0;accent-color:var(--accent);height:28px}
+.ctl output{flex:0 0 46px;text-align:right;font-variant-numeric:tabular-nums;font-size:14px}
+.btn{background:var(--chip);border:1px solid var(--line);border-radius:6px;padding:7px 12px;cursor:pointer;touch-action:manipulation}
+.btn[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--panel)}
+#play{min-width:82px}
+#demo .note{color:var(--muted);font-size:13px;margin:10px 0 0;max-width:none}
+.metal{fill:var(--chip);stroke:currentColor;stroke-width:1.5}
+.steel{fill:var(--line);stroke:currentColor;stroke-width:1.5}
+@media (max-width:520px){.eng .tx{min-height:8.5em}.eng h3{font-size:20px}}
+</style>
+<header id="top" class="wrap">
+  <div class="toprow"><div class="eyebrow" data-k="eyebrow">Moteur thermique, pas à pas · diesel et essence</div><div class="lang" role="group" aria-label="Langue"><button type="button" data-lang="fr" lang="fr" title="Français" aria-pressed="true">FR</button><button type="button" data-lang="en" lang="en" title="English" aria-pressed="false">EN</button><button type="button" data-lang="de" lang="de" title="Deutsch" aria-pressed="false">DE</button></div></div>
+  <a id="back" href="../" data-model data-k="back">← Retour à la page principale</a>
+  <h1 data-k="h1">Diesel et essence, <em>côte à côte</em></h1>
+  <p class="lede" data-k="lede">Le B47 et le B48 sont deux quatre-cylindres de 2,0 l de la même famille : même entraxe, même architecture, même voiture. Presque tout ce qui les sépare vient d'une seule différence, la façon d'enflammer le carburant.</p>
+  <div id="demo">
+    <div id="duo">
+      <div class="eng"><h3 class="cD" data-k="dT">Diesel · B47</h3><p class="sub" data-k="dS">Rapport volumétrique 16,5</p><svg id="svD" viewBox="0 0 240 372" role="img" aria-label="Coupe animée d'un cylindre diesel"></svg><div class="st" id="stD"></div><p class="tx" id="txD"></p></div>
+      <div class="eng"><h3 class="cE" data-k="eT">Essence · B48</h3><p class="sub" data-k="eS">Rapport volumétrique 11,0</p><svg id="svE" viewBox="0 0 240 372" role="img" aria-label="Coupe animée d'un cylindre à essence"></svg><div class="st" id="stE"></div><p class="tx" id="txE"></p></div>
+    </div>
+    <div class="ctl"><button class="btn" id="play" type="button" aria-pressed="true">Pause</button><input id="ang" type="range" min="0" max="720" step="1" value="300" aria-label="Angle du vilebrequin sur un cycle"><output id="angv" for="ang"></output></div>
+    <p class="note" data-k="demoNote">Les deux cylindres tournent au même angle. Regardez le volume qui reste au-dessus du piston en haut de course, le moment où le carburant arrive, et ce qui déclenche la combustion.</p>
+  </div>
+</header>
+
+<style>
+#nav{position:sticky;top:0;z-index:5;background:var(--bg);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+#nav ol{display:flex;gap:4px;max-width:1040px;margin:0 auto;padding:8px 20px;box-sizing:border-box;list-style:none;overflow-x:auto;scrollbar-width:thin}
+#nav a{display:block;white-space:nowrap;text-decoration:none;color:var(--ink);font-size:14px;padding:5px 10px;border-radius:999px}
+#nav a:hover{background:var(--chip)}
+#nav a b{font:600 14px var(--display);color:var(--muted);margin-right:5px;letter-spacing:.04em}
+main section{display:grid;grid-template-columns:150px minmax(0,1fr);gap:8px 30px;padding:38px 0;border-bottom:1px solid var(--line);scroll-margin-top:52px}
+.mark{font:600 46px/1 var(--display);color:var(--line)}
+.mark span{display:block;font:500 14px/1.3 var(--display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-top:6px}
+main h2{font-size:32px;margin-bottom:12px}
+main ul{margin:0 0 12px;padding-left:20px;max-width:66ch}
+main li{margin:4px 0}
+.see{border-left:3px solid var(--accent);padding:2px 0 2px 12px;color:var(--muted);font-size:14px;margin-top:14px}
+.see b{color:var(--ink);font-weight:600}
+.vs{width:100%;border-collapse:collapse;font-size:15px;margin-top:6px;font-variant-numeric:tabular-nums}
+.vs th,.vs td{padding:8px 10px 8px 0;border-top:1px solid var(--line);text-align:left;vertical-align:top;overflow-wrap:anywhere}
+.vs thead th{font:600 18px var(--display);border-top:0}
+.vs tbody th{font-weight:500;color:var(--muted)}
+.vs.two thead th:first-child{width:38%}
+.scroll{overflow-x:auto}
+.vs.four{min-width:680px}
+.seg{display:inline-flex;gap:6px;margin:4px 0 2px}
+.grid line{stroke:var(--line);stroke-width:1}
+.lD{stroke:var(--fuel)}.lE{stroke:var(--accent)}.fD{fill:var(--fuel)}.fE{fill:var(--accent)}
+.curve{fill:none;stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
+.guess{fill:none;stroke-width:2;stroke-dasharray:2 5;stroke-linecap:round}
+svg .ttl{font:600 15px var(--display);letter-spacing:.04em}
+svg .ax{fill:var(--muted)}
+#maquettes{border-bottom:0}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin:6px 0 22px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:16px;display:flex;flex-direction:column;gap:6px}
+.card h3{font-size:24px}
+.card p{margin:0;font-size:15px}
+.card a{margin-top:6px;font-weight:500}
+footer.wrap{color:var(--muted);font-size:13px;padding:8px 20px 40px}
+footer.wrap p{max-width:none;margin:0 0 6px}
+@media (max-width:820px){main section{grid-template-columns:minmax(0,1fr);padding:28px 0}.mark{font-size:30px;display:flex;align-items:baseline;gap:10px}.mark span{margin:0}}
+</style>
+<nav id="nav" aria-label="Chapitres"><ol>
+  <li><a href="#allumage"><b>01</b><span data-k="n1">Allumage</span></a></li><li><a href="#charge"><b>02</b><span data-k="n2">Charge</span></a></li><li><a href="#compression"><b>03</b><span data-k="n3">Compression</span></a></li><li><a href="#injection"><b>04</b><span data-k="n4">Injection</span></a></li><li><a href="#couple"><b>05</b><span data-k="n5">Couple</span></a></li><li><a href="#echappement"><b>06</b><span data-k="n6">Échappement</span></a></li><li><a href="#communs"><b>07</b><span data-k="n7">Points communs</span></a></li><li><a href="#fiche"><b>08</b><span data-k="n8">Fiche comparée</span></a></li><li><a href="#maquettes"><span data-k="n9">Maquettes</span></a></li>
+</ol></nav>
+
+<main class="wrap">
+  <section id="allumage">
+    <div class="mark">01<span data-k="m1">Allumage</span></div>
+    <div>
+      <h2 data-k="h21">Deux façons de mettre le feu</h2>
+      <p data-k="p11">Dans un diesel, le piston ne comprime que de l'air. Tassé dans un volume 16,5 fois plus petit, cet air dépasse la température d'auto-inflammation du gazole. Quand l'injecteur pulvérise le carburant, en fin de compression, il s'enflamme tout seul au contact de l'air chaud.</p>
+      <p data-k="p12">Dans un moteur à essence, le carburant est déjà mélangé à l'air quand la compression commence. Ce mélange ne doit surtout pas s'enflammer seul : c'est l'étincelle d'une bougie qui déclenche la combustion, à un instant choisi par le calculateur. La flamme part de la bougie et traverse la chambre.</p>
+      <p data-k="p13">Conséquence visible sur les maquettes : le B48 porte quatre bougies et quatre bobines que le B47 n'a pas. Le B47 garde des bougies de préchauffage, qui n'allument rien : elles réchauffent la chambre pour aider le démarrage à froid.</p>
+    </div>
+  </section>
+  <section id="charge">
+    <div class="mark">02<span data-k="m2">Charge</span></div>
+    <div>
+      <h2 data-k="h22">Doser le couple : le carburant ou l'air</h2>
+      <p data-k="p21">Le diesel aspire toujours autant d'air qu'il peut et ne règle que la quantité de gazole injectée. À faible charge, il brûle très peu de carburant dans beaucoup d'air. Il n'a donc pas besoin de brider son admission, ce qui lui évite des pertes par pompage.</p>
+      <p data-k="p22">L'essence, elle, brûle bien dans une proportion précise, environ 14,7 grammes d'air pour 1 gramme de carburant, et son catalyseur exige cette proportion. Pour donner moins de couple, il faut donc admettre moins d'air. Un papillon qui étrangle l'admission le fait, mais le moteur s'épuise alors à aspirer contre cet obstacle.</p>
+      <p data-k="p23">Le B48 contourne le problème avec le Valvetronic : au lieu d'étrangler le conduit, il ouvre moins haut et moins longtemps ses soupapes d'admission, de 9,9 mm à pleine charge jusqu'à 0,2 mm au ralenti. Le papillon reste là, mais il sert peu.</p>
+      <p class="see" data-k="see2"><b>Dans la maquette du B48 :</b> baissez le curseur Charge (Valvetronic) et regardez l'arbre à excentriques décaler les leviers intermédiaires.</p>
+    </div>
+  </section>
+  <section id="compression">
+    <div class="mark">03<span data-k="m3">Compression</span></div>
+    <div>
+      <h2 data-k="h23">Pourquoi 16,5 d'un côté et 11 de l'autre</h2>
+      <p data-k="p31">Le diesel a besoin d'une forte compression : c'est elle qui l'allume. L'essence doit au contraire s'en méfier. Trop comprimé, le mélange s'enflamme avant l'étincelle ou en plusieurs points à la fois : c'est le cliquetis, qui martèle les pistons.</p>
+      <p data-k="p32">Avec presque la même cylindrée unitaire, la différence se lit dans le volume qui reste au-dessus du piston au point mort haut. Sur le B47, la chambre est une cavité creusée dans la tête du piston. Sur le B48, c'est l'espace sous le toit de la culasse, au-dessus d'un piston presque plat.</p>
+      <table class="vs two">
+        <thead><tr><th></th><th class="cD" data-k="thD4">B47 · diesel</th><th class="cE" data-k="thE4">B48 · essence</th></tr></thead>
+        <tbody>
+          <tr><th data-k="c3c">Alésage × course</th><td data-k="r2c0">84,0 × 90,0 mm</td><td data-k="r2c1">82,0 × 94,6 mm</td></tr>
+          <tr><th data-k="c3a">Cylindrée d'un cylindre</th><td id="vuD"></td><td id="vuE"></td></tr>
+          <tr><th data-k="r3">Rapport volumétrique</th><td data-k="r3c0">16,5</td><td data-k="r3c1">11,0</td></tr>
+          <tr><th data-k="c3b">Volume restant au point mort haut</th><td id="vcD"></td><td id="vcE"></td></tr>
+        </tbody>
+      </table>
+      <p class="see" data-k="fc3">Le volume restant est calculé : cylindrée unitaire divisée par le rapport volumétrique moins un.</p>
+    </div>
+  </section>
+  <section id="injection">
+    <div class="mark">04<span data-k="m4">Injection</span></div>
+    <div>
+      <h2 data-k="h24">2 000 bar contre 200</h2>
+      <p data-k="p41">Le diesel injecte tard, en fin de compression, dans un air déjà très dense, et il lui reste une fraction de seconde pour pulvériser, mélanger et brûler. Il lui faut donc une pression énorme, jusqu'à 2 000 bar sur le B47, fournie par une pompe que la chaîne de distribution entraîne.</p>
+      <p data-k="p42">Le B48 injecte lui aussi directement dans le cylindre, mais tôt, pendant l'admission : l'essence a tout le temps de la compression pour s'évaporer et se mélanger. 200 bar suffisent, et une pompe à un seul piston, actionnée par une came de l'arbre d'échappement, les fournit.</p>
+      <p class="see" data-k="see4"><b>Dans les maquettes :</b> sur le B47, la pompe haute pression sert de relais entre les deux chaînes de distribution. Sur le B48, ce relais est un simple pignon et la pompe est posée sur la culasse.</p>
+    </div>
+  </section>
+  <section id="couple">
+    <div class="mark">05<span data-k="m5">Couple</span></div>
+    <div>
+      <h2 data-k="h25">Du couple en bas, de la puissance en haut</h2>
+      <p data-k="p51">Le diesel pousse fort et tôt : forte compression, air en excès et turbo à géométrie variable lui donnent 400 Nm dès 1 750 tr/min. Mais sa combustion est lente, et il s'essouffle vers 4 000 tr/min. Le B48 donne moins de couple, 270 Nm, mais sur une plage très large, et il continue de respirer jusqu'à 6 500 tr/min.</p>
+      <p data-k="p52">La puissance est le produit du couple par le régime. C'est pourquoi les deux moteurs arrivent presque à la même puissance par des chemins opposés : 140 kW pour le B47 avec beaucoup de couple à bas régime, 135 kW pour le B48 avec moins de couple à haut régime.</p>
+      <div class="seg" role="group"><button class="btn" type="button" id="b4" aria-pressed="true" data-k="b4">Quatre cylindres</button><button class="btn" type="button" id="b6" aria-pressed="false" data-k="b6">Six cylindres</button></div>
+      <figure>
+        <svg id="chart" viewBox="0 0 760 520" role="img" aria-label="Couple et puissance en fonction du régime, diesel et essence"></svg>
+        <figcaption data-k="fc5">Traits pleins : valeurs publiées, reliées en ligne droite. Pointillés : allure supposée en dehors des points connus. Ce ne sont pas des courbes de banc.</figcaption>
+      </figure>
+    </div>
+  </section>
+  <section id="echappement">
+    <div class="mark">06<span data-k="m6">Échappement</span></div>
+    <div>
+      <h2 data-k="h26">Des gaz d'échappement très différents</h2>
+      <p data-k="p61">Les gaz d'un diesel sont plus froids et contiennent beaucoup d'air en trop. Son turbo à géométrie variable oriente des ailettes pour rester efficace à bas régime. Ceux de l'essence sont nettement plus chauds : le B48 utilise un turbo à double entrée et une soupape de décharge, qui laisse filer une partie des gaz quand la pression suffit.</p>
+      <p data-k="p62">La dépollution suit la même logique. Comme l'essence brûle dans la proportion exacte, un seul catalyseur à trois voies traite à la fois le monoxyde de carbone, les hydrocarbures et les oxydes d'azote. Le diesel, avec son air en excès, ne peut pas réduire ses oxydes d'azote de cette façon : il lui faut un catalyseur de stockage et un filtre pour ses particules de suie.</p>
+    </div>
+  </section>
+  <section id="communs">
+    <div class="mark">07<span data-k="m7">Points communs</span></div>
+    <div>
+      <h2 data-k="h27">Ce qui ne change pas</h2>
+      <p data-k="p71">Sous ces différences, les deux moteurs sont construits sur le même canevas, celui de la famille modulaire à 500 cm³ par cylindre.</p>
+      <ul><li data-k="li70">Entraxe des cylindres de 91 mm et carter en aluminium à tablature fermée.</li><li data-k="li71">Distribution par deux chaînes, du côté de la boîte de vitesses.</li><li data-k="li72">Deux arbres d'équilibrage à double régime, entraînés par engrenages.</li><li data-k="li73">Pompe à huile et pompe à vide réunies, sur leur propre chaîne.</li><li data-k="li74">Ordre d'allumage 1-3-4-2, et 1-5-3-6-2-4 sur les six-cylindres B57 et B58.</li><li data-k="li75">Seize soupapes commandées par des linguets à rouleau sur butées hydrauliques.</li></ul>
+    </div>
+  </section>
+  <section id="fiche">
+    <div class="mark">08<span data-k="m8">Fiche comparée</span></div>
+    <div>
+      <h2 data-k="h28">Les quatre moteurs en chiffres</h2>
+      <div class="scroll"><table class="vs four">
+        <thead><tr><th></th><th class="cD" data-k="thD4">B47 · diesel</th><th class="cE" data-k="thE4">B48 · essence</th><th class="cD" data-k="thD6">B57 · diesel</th><th class="cE" data-k="thE6">B58 · essence</th></tr></thead>
+        <tbody>
+          <tr><th data-k="r0">Cylindres</th><td>4</td><td>4</td><td>6</td><td>6</td></tr>
+          <tr><th data-k="r1">Cylindrée</th><td data-k="r1c0">1 995 cm³</td><td data-k="r1c1">1 998 cm³</td><td data-k="r1c2">2 993 cm³</td><td data-k="r1c3">2 998 cm³</td></tr>
+          <tr><th data-k="r2">Alésage × course</th><td data-k="r2c0">84,0 × 90,0 mm</td><td data-k="r2c1">82,0 × 94,6 mm</td><td data-k="r2c2">84,0 × 90,0 mm</td><td data-k="r2c3">82,0 × 94,6 mm</td></tr>
+          <tr><th data-k="r3">Rapport volumétrique</th><td data-k="r3c0">16,5</td><td data-k="r3c1">11,0</td><td data-k="r3c2">16,5</td><td data-k="r3c3">11,0</td></tr>
+          <tr><th data-k="r4">Puissance</th><td data-k="r4c0">140 kW à 4 000 tr/min</td><td data-k="r4c1">135 kW de 5 000 à 6 500 tr/min</td><td data-k="r4c2">195 kW à 4 000 tr/min</td><td data-k="r4c3">240 kW de 5 500 à 6 500 tr/min</td></tr>
+          <tr><th data-k="r5">Couple</th><td data-k="r5c0">400 Nm de 1 750 à 2 500 tr/min</td><td data-k="r5c1">270 Nm de 1 350 à 4 600 tr/min</td><td data-k="r5c2">620 Nm de 2 000 à 2 500 tr/min</td><td data-k="r5c3">450 Nm de 1 380 à 5 000 tr/min</td></tr>
+          <tr><th data-k="r6">Allumage</th><td data-k="r6c0">Par compression</td><td data-k="r6c1">Par étincelle</td><td data-k="r6c2">Par compression</td><td data-k="r6c3">Par étincelle</td></tr>
+          <tr><th data-k="r7">Injection</th><td data-k="r7c0">Rampe commune, 2 000 bar</td><td data-k="r7c1">Directe, 200 bar</td><td data-k="r7c2">Rampe commune</td><td data-k="r7c3">Directe</td></tr>
+          <tr><th data-k="r8">Réglage de la charge</th><td data-k="r8c0">Quantité de gazole</td><td data-k="r8c1">Levée des soupapes (Valvetronic)</td><td data-k="r8c2">Quantité de gazole</td><td data-k="r8c3">Levée des soupapes (Valvetronic)</td></tr>
+          <tr><th data-k="r9">Turbo</th><td data-k="r9c0">Géométrie variable</td><td data-k="r9c1">Twin-scroll, soupape de décharge</td><td data-k="r9c2">Un turbo sur cette version</td><td data-k="r9c3">Twin-scroll, soupape de décharge</td></tr>
+          <tr><th data-k="r10">Dépollution</th><td data-k="r10c0">Catalyseur de stockage des NOx, filtre à particules</td><td data-k="r10c1">Catalyseur trois voies</td><td data-k="r10c2">Catalyseur, filtre à particules</td><td data-k="r10c3">Catalyseur trois voies</td></tr>
+          <tr><th data-k="r11">Arbres d'équilibrage</th><td data-k="r11c0">Deux</td><td data-k="r11c1">Deux</td><td data-k="r11c2">Aucun</td><td data-k="r11c3">Aucun</td></tr>
+        </tbody>
+      </table></div>
+      <p class="see" data-k="fc8">Valeurs reprises des fiches de chaque maquette, où leur source est indiquée. Versions décrites : 320d, 320i, 530d et 340i.</p>
+    </div>
+  </section>
+  <section id="maquettes">
+    <div class="mark">3D<span data-k="m9">Maquettes</span></div>
+    <div>
+      <h2 data-k="h29">Comparer en 3D</h2>
+      <div class="cards">
+        <div class="card"><h3 data-k="b47h">B47D20, diesel</h3><p data-k="b47p">À regarder : la cavité du piston, la rampe commune, la pompe haute pression sur la chaîne.</p><a href="../b47/" data-model data-k="b47a">Ouvrir la maquette du B47</a></div>
+        <div class="card"><h3 data-k="b48h">B48B20, essence</h3><p data-k="b48p">À regarder : les bougies, le Valvetronic, le collecteur à deux canaux.</p><a href="../b48/" data-model data-k="b48a">Ouvrir la maquette du B48</a></div>
+        <div class="card"><h3 data-k="b57h">B57D30, diesel</h3><p data-k="b57p">Le six-cylindres diesel : même cylindre que le B47, sans arbres d'équilibrage.</p><a href="../b57/" data-model data-k="b57a">Ouvrir la maquette du B57</a></div>
+        <div class="card"><h3 data-k="b58h">B58B30, essence</h3><p data-k="b58p">Le six-cylindres essence : même cylindre que le B48, avec un échangeur dans le répartiteur.</p><a href="../b58/" data-model data-k="b58a">Ouvrir la maquette du B58</a></div>
+      </div>
+    </div>
+  </section>
+</main>
+<footer class="wrap"><p data-k="ft1">Les chiffres viennent des fiches de chaque maquette. Les schémas de cette page sont des schémas de principe, pas des plans.</p><p data-k="ft2">Site non officiel, sans lien avec BMW AG. Les noms de marque et de modèle ne servent qu'à désigner les moteurs et la voiture décrits.</p></footer>
+
+<script>
+(function () {
+  const $ = id => document.getElementById(id);
+  const still = matchMedia('(prefers-reduced-motion:reduce)').matches;
+  let ang = 300, playing = !still, last = 0, lang = 'fr', six = false;
+  // ── Langues : le français est écrit dans la page ; l'anglais et l'allemand viennent de ce dictionnaire, indexé par l'attribut data-k ──
+  const I18N = {"eyebrow":["Combustion engine, step by step · diesel and petrol","Der Verbrennungsmotor, Schritt für Schritt · Diesel und Benziner"],"back":["← Back to the main page","← Zurück zur Hauptseite"],"h1":["Diesel and petrol, <em>side by side<\/em>","Diesel und Benziner, <em>Seite an Seite<\/em>"],"lede":["The B47 and the B48 are two 2.0-litre four-cylinder engines from the same family: same bore spacing, same layout, same car. Almost everything that separates them comes from a single difference, the way the fuel is ignited.","Der B47 und der B48 sind zwei 2,0-Liter-Vierzylinder derselben Baureihe: gleicher Zylinderabstand, gleiche Bauart, gleiches Auto. Fast alles, was sie trennt, geht auf einen einzigen Unterschied zurück: die Art, den Kraftstoff zu entzünden."],"dT":["Diesel · B47","Diesel · B47"],"eT":["Petrol · B48","Benziner · B48"],"dS":["Compression ratio 16.5","Verdichtung 16,5"],"eS":["Compression ratio 11.0","Verdichtung 11,0"],"demoNote":["Both cylinders turn at the same angle. Watch the volume left above the piston at the top of its stroke, the moment the fuel arrives, and what triggers combustion.","Beide Zylinder drehen im gleichen Winkel. Achten Sie auf das Volumen über dem Kolben am oberen Totpunkt, auf den Moment, in dem der Kraftstoff kommt, und auf das, was die Verbrennung auslöst."],"n1":["Ignition","Zündung"],"n2":["Load","Last"],"n3":["Compression","Verdichtung"],"n4":["Injection","Einspritzung"],"n5":["Torque","Drehmoment"],"n6":["Exhaust","Abgas"],"n7":["In common","Gemeinsamkeiten"],"n8":["Data compared","Daten im Vergleich"],"n9":["3D models","3D-Modelle"],"m1":["Ignition","Zündung"],"h21":["Two ways to light the fire","Zwei Arten zu zünden"],"p11":["In a diesel, the piston compresses air only. Squeezed into a volume 16.5 times smaller, this air becomes hotter than the self-ignition temperature of diesel fuel. When the injector sprays the fuel, at the end of compression, it ignites by itself on contact with the hot air.","Im Diesel verdichtet der Kolben nur Luft. Auf ein 16,5-mal kleineres Volumen zusammengedrückt, wird diese Luft heißer als die Selbstzündungstemperatur von Dieselkraftstoff. Spritzt der Injektor am Ende der Verdichtung den Kraftstoff ein, entzündet er sich an der heißen Luft von selbst."],"p12":["In a petrol engine, the fuel is already mixed with the air when compression begins. This mixture must not ignite by itself: the spark from a plug triggers combustion, at a moment chosen by the engine control unit. The flame starts at the plug and travels across the chamber.","Im Benziner ist der Kraftstoff bereits mit der Luft vermischt, wenn die Verdichtung beginnt. Dieses Gemisch darf sich auf keinen Fall selbst entzünden: Der Funke einer Zündkerze löst die Verbrennung aus, zu einem vom Steuergerät gewählten Zeitpunkt. Die Flamme geht von der Kerze aus und durchläuft den Brennraum."],"p13":["A visible consequence in the 3D models: the B48 carries four spark plugs and four coils that the B47 does not have. The B47 keeps glow plugs, which ignite nothing: they warm the chamber to help cold starting.","Eine sichtbare Folge in den 3D-Modellen: Der B48 trägt vier Zündkerzen und vier Zündspulen, die der B47 nicht hat. Der B47 behält Glühkerzen, die nichts zünden: Sie wärmen den Brennraum vor, um den Kaltstart zu erleichtern."],"m2":["Load","Last"],"h22":["Metering torque: the fuel or the air","Das Drehmoment dosieren: Kraftstoff oder Luft"],"p21":["A diesel always draws in as much air as it can and adjusts only the amount of fuel injected. At low load, it burns very little fuel in a lot of air. It therefore has no need to restrict its intake, which spares it pumping losses.","Der Diesel saugt immer so viel Luft an, wie er kann, und regelt nur die eingespritzte Kraftstoffmenge. Bei geringer Last verbrennt er sehr wenig Kraftstoff in viel Luft. Er muss seine Ansaugung also nicht drosseln und vermeidet so Ladungswechselverluste."],"p22":["Petrol burns well in one precise proportion, about 14.7 grams of air for 1 gram of fuel, and its catalytic converter requires that proportion. To deliver less torque, less air must therefore be let in. A throttle that restricts the intake does this, but the engine then wastes effort drawing air past that obstacle.","Benzin verbrennt gut in einem genauen Verhältnis, etwa 14,7 Gramm Luft auf 1 Gramm Kraftstoff, und sein Katalysator verlangt dieses Verhältnis. Für weniger Drehmoment muss also weniger Luft angesaugt werden. Eine Drosselklappe, die den Ansaugweg verengt, erreicht das, aber der Motor verschwendet dann Arbeit, um gegen dieses Hindernis anzusaugen."],"p23":["The B48 gets around the problem with Valvetronic: instead of restricting the duct, it opens its intake valves less far and for less time, from 9.9 mm at full load down to 0.2 mm at idle. The throttle is still there, but it does little.","Der B48 umgeht das Problem mit der Valvetronic: Statt den Kanal zu verengen, öffnet er seine Einlassventile weniger weit und kürzer, von 9,9 mm bei Volllast bis 0,2 mm im Leerlauf. Die Drosselklappe bleibt vorhanden, wird aber kaum gebraucht."],"see2":["<b>In the B48 model:<\/b> lower the Load (Valvetronic) slider and watch the eccentric shaft shift the intermediate levers.","<b>Im B48-Modell:<\/b> Schieben Sie den Regler Last (Valvetronic) nach unten und beobachten Sie, wie die Exzenterwelle die Zwischenhebel verlagert."],"m3":["Compression","Verdichtung"],"h23":["Why 16.5 on one side and 11 on the other","Warum 16,5 auf der einen und 11 auf der anderen Seite"],"p31":["A diesel needs strong compression: that is what ignites it. Petrol, on the contrary, has to be wary of it. Compressed too far, the mixture ignites before the spark or at several points at once: this is knock, which hammers the pistons.","Der Diesel braucht eine hohe Verdichtung: Sie ist es, die ihn zündet. Der Benziner muss sich dagegen vor ihr hüten. Zu stark verdichtet, entzündet sich das Gemisch vor dem Funken oder an mehreren Stellen zugleich: Das ist das Klopfen, das auf die Kolben hämmert."],"p32":["With almost the same displacement per cylinder, the difference shows in the volume left above the piston at top dead centre. On the B47, the chamber is a bowl machined into the piston crown. On the B48, it is the space under the roof of the cylinder head, above an almost flat piston.","Bei fast gleichem Einzelhubraum zeigt sich der Unterschied im Volumen, das am oberen Totpunkt über dem Kolben bleibt. Beim B47 ist der Brennraum eine Mulde im Kolbenboden. Beim B48 ist es der Raum unter dem Dach des Zylinderkopfs, über einem fast flachen Kolben."],"c3a":["Displacement per cylinder","Hubraum je Zylinder"],"c3b":["Volume left at top dead centre","Restvolumen am oberen Totpunkt"],"c3c":["Bore × stroke","Bohrung × Hub"],"fc3":["The remaining volume is calculated: displacement per cylinder divided by the compression ratio minus one.","Das Restvolumen ist berechnet: Einzelhubraum geteilt durch das Verdichtungsverhältnis minus eins."],"m4":["Injection","Einspritzung"],"h24":["2,000 bar against 200","2.000 bar gegen 200"],"p41":["A diesel injects late, at the end of compression, into air that is already very dense, and it has a fraction of a second left to atomise, mix and burn. It therefore needs enormous pressure, up to 2,000 bar on the B47, supplied by a pump driven by the timing chain.","Der Diesel spritzt spät ein, am Ende der Verdichtung, in bereits sehr dichte Luft, und ihm bleibt ein Sekundenbruchteil zum Zerstäuben, Mischen und Verbrennen. Er braucht daher einen enormen Druck, bis zu 2.000 bar beim B47, erzeugt von einer Pumpe, die der Kettentrieb antreibt."],"p42":["The B48 also injects directly into the cylinder, but early, during the intake stroke: the petrol has the whole compression stroke to evaporate and mix. 200 bar is enough, supplied by a single-piston pump operated by a cam on the exhaust camshaft.","Auch der B48 spritzt direkt in den Zylinder ein, aber früh, im Ansaugtakt: Das Benzin hat den ganzen Verdichtungstakt Zeit zu verdampfen und sich zu vermischen. 200 bar genügen, erzeugt von einer Einkolbenpumpe, die ein Nocken der Auslassnockenwelle betätigt."],"see4":["<b>In the 3D models:<\/b> on the B47, the high-pressure pump acts as the relay between the two timing chains. On the B48, that relay is a plain sprocket and the pump sits on the cylinder head.","<b>In den 3D-Modellen:<\/b> Beim B47 dient die Hochdruckpumpe als Umlenkung zwischen den beiden Steuerketten. Beim B48 ist diese Umlenkung ein einfaches Kettenrad, und die Pumpe sitzt auf dem Zylinderkopf."],"m5":["Torque","Drehmoment"],"h25":["Torque low down, power high up","Drehmoment unten, Leistung oben"],"p51":["The diesel pushes hard and early: high compression, excess air and a variable-geometry turbo give it 400 Nm from 1,750 rpm. But its combustion is slow, and it runs out of breath around 4,000 rpm. The B48 delivers less torque, 270 Nm, but over a very wide range, and it keeps breathing up to 6,500 rpm.","Der Diesel schiebt kräftig und früh: Hohe Verdichtung, Luftüberschuss und ein Turbolader mit variabler Geometrie geben ihm 400 Nm ab 1.750 U/min. Aber seine Verbrennung ist langsam, und um 4.000 U/min geht ihm die Luft aus. Der B48 liefert weniger Drehmoment, 270 Nm, dafür über einen sehr breiten Bereich, und er dreht bis 6.500 U/min weiter."],"p52":["Power is the product of torque and engine speed. That is why the two engines reach almost the same power by opposite routes: 140 kW for the B47 with a lot of torque at low speed, 135 kW for the B48 with less torque at high speed.","Leistung ist das Produkt aus Drehmoment und Drehzahl. Deshalb erreichen beide Motoren fast die gleiche Leistung auf entgegengesetzten Wegen: 140 kW beim B47 mit viel Drehmoment bei niedriger Drehzahl, 135 kW beim B48 mit weniger Drehmoment bei hoher Drehzahl."],"b4":["Four cylinders","Vier Zylinder"],"b6":["Six cylinders","Sechs Zylinder"],"fc5":["Solid lines: published values, joined by straight lines. Dotted lines: assumed shape outside the known points. These are not dynamometer curves.","Durchgezogene Linien: veröffentlichte Werte, geradlinig verbunden. Gepunktet: angenommener Verlauf außerhalb der bekannten Punkte. Es sind keine Prüfstandskurven."],"m6":["Exhaust","Abgas"],"h26":["Very different exhaust gases","Sehr unterschiedliche Abgase"],"p61":["The exhaust gases of a diesel are cooler and contain a lot of excess air. Its variable-geometry turbo turns vanes to stay effective at low speed. Those of a petrol engine are markedly hotter: the B48 uses a twin-scroll turbo and a wastegate, which lets part of the gases bypass the turbine once the pressure is sufficient.","Die Abgase eines Diesels sind kühler und enthalten viel überschüssige Luft. Sein Turbolader mit variabler Geometrie verstellt Leitschaufeln, um bei niedriger Drehzahl wirksam zu bleiben. Die des Benziners sind deutlich heißer: Der B48 nutzt einen Twin-Scroll-Turbolader und ein Wastegate, das einen Teil der Abgase an der Turbine vorbeiführt, sobald der Druck reicht."],"p62":["Aftertreatment follows the same logic. Because petrol burns in the exact proportion, a single three-way catalytic converter deals with carbon monoxide, hydrocarbons and nitrogen oxides all at once. The diesel, with its excess air, cannot reduce its nitrogen oxides that way: it needs a storage catalyst and a filter for its soot particles.","Die Abgasreinigung folgt derselben Logik. Weil Benzin im exakten Verhältnis verbrennt, behandelt ein einziger Drei-Wege-Katalysator Kohlenmonoxid, Kohlenwasserstoffe und Stickoxide zugleich. Der Diesel kann mit seinem Luftüberschuss seine Stickoxide so nicht reduzieren: Er braucht einen Speicherkatalysator und einen Filter für seine Rußpartikel."],"m7":["In common","Gemeinsamkeiten"],"h27":["What does not change","Was gleich bleibt"],"p71":["Beneath these differences, the two engines are built on the same framework, that of the modular family with 500 cm³ per cylinder.","Unter diesen Unterschieden sind beide Motoren nach demselben Muster gebaut, dem der modularen Baureihe mit 500 cm³ je Zylinder."],"li70":["Bore spacing of 91 mm and an aluminium closed-deck crankcase.","Zylinderabstand 91 mm und Aluminium-Kurbelgehäuse in Closed-Deck-Bauweise."],"li71":["Timing drive by two chains, on the gearbox side.","Steuertrieb mit zwei Ketten auf der Getriebeseite."],"li72":["Two balance shafts at twice engine speed, driven by gears.","Zwei Ausgleichswellen mit doppelter Motordrehzahl, über Zahnräder angetrieben."],"li73":["Oil pump and vacuum pump combined, on their own chain.","Öl- und Vakuumpumpe zusammengefasst, an einer eigenen Kette."],"li74":["Firing order 1-3-4-2, and 1-5-3-6-2-4 on the six-cylinder B57 and B58.","Zündfolge 1-3-4-2 und 1-5-3-6-2-4 bei den Sechszylindern B57 und B58."],"li75":["Sixteen valves operated by roller finger followers on hydraulic lash adjusters.","Sechzehn Ventile, betätigt über Rollenschlepphebel auf hydraulischem Ventilspielausgleich."],"m8":["Data compared","Daten im Vergleich"],"h28":["The four engines in figures","Die vier Motoren in Zahlen"],"thD4":["B47 · diesel","B47 · Diesel"],"thE4":["B48 · petrol","B48 · Benziner"],"thD6":["B57 · diesel","B57 · Diesel"],"thE6":["B58 · petrol","B58 · Benziner"],"r0":["Cylinders","Zylinder"],"r1":["Displacement","Hubraum"],"r1c0":["1,995 cm³","1.995 cm³"],"r1c1":["1,998 cm³","1.998 cm³"],"r1c2":["2,993 cm³","2.993 cm³"],"r1c3":["2,998 cm³","2.998 cm³"],"r2":["Bore × stroke","Bohrung × Hub"],"r2c0":["84.0 × 90.0 mm","84,0 × 90,0 mm"],"r2c1":["82.0 × 94.6 mm","82,0 × 94,6 mm"],"r2c2":["84.0 × 90.0 mm","84,0 × 90,0 mm"],"r2c3":["82.0 × 94.6 mm","82,0 × 94,6 mm"],"r3":["Compression ratio","Verdichtung"],"r3c0":["16.5","16,5"],"r3c1":["11.0","11,0"],"r3c2":["16.5","16,5"],"r3c3":["11.0","11,0"],"r4":["Power","Leistung"],"r4c0":["140 kW at 4,000 rpm","140 kW bei 4.000 U/min"],"r4c1":["135 kW from 5,000 to 6,500 rpm","135 kW von 5.000 bis 6.500 U/min"],"r4c2":["195 kW at 4,000 rpm","195 kW bei 4.000 U/min"],"r4c3":["240 kW from 5,500 to 6,500 rpm","240 kW von 5.500 bis 6.500 U/min"],"r5":["Torque","Drehmoment"],"r5c0":["400 Nm from 1,750 to 2,500 rpm","400 Nm von 1.750 bis 2.500 U/min"],"r5c1":["270 Nm from 1,350 to 4,600 rpm","270 Nm von 1.350 bis 4.600 U/min"],"r5c2":["620 Nm from 2,000 to 2,500 rpm","620 Nm von 2.000 bis 2.500 U/min"],"r5c3":["450 Nm from 1,380 to 5,000 rpm","450 Nm von 1.380 bis 5.000 U/min"],"r6":["Ignition","Zündung"],"r6c0":["By compression","Durch Verdichtung"],"r6c1":["By spark","Durch Funken"],"r6c2":["By compression","Durch Verdichtung"],"r6c3":["By spark","Durch Funken"],"r7":["Injection","Einspritzung"],"r7c0":["Common rail, 2,000 bar","Common Rail, 2.000 bar"],"r7c1":["Direct, 200 bar","Direkt, 200 bar"],"r7c2":["Common rail","Common Rail"],"r7c3":["Direct","Direkt"],"r8":["Load control","Laststeuerung"],"r8c0":["Amount of fuel","Kraftstoffmenge"],"r8c1":["Valve lift (Valvetronic)","Ventilhub (Valvetronic)"],"r8c2":["Amount of fuel","Kraftstoffmenge"],"r8c3":["Valve lift (Valvetronic)","Ventilhub (Valvetronic)"],"r9":["Turbo","Turbolader"],"r9c0":["Variable geometry","Variable Geometrie"],"r9c1":["Twin-scroll, wastegate","Twin-Scroll, Wastegate"],"r9c2":["One turbo on this version","Ein Turbolader bei dieser Version"],"r9c3":["Twin-scroll, wastegate","Twin-Scroll, Wastegate"],"r10":["Aftertreatment","Abgasreinigung"],"r10c0":["NOx storage catalyst, particulate filter","NOx-Speicherkatalysator, Partikelfilter"],"r10c1":["Three-way catalytic converter","Drei-Wege-Katalysator"],"r10c2":["Catalyst, particulate filter","Katalysator, Partikelfilter"],"r10c3":["Three-way catalytic converter","Drei-Wege-Katalysator"],"r11":["Balance shafts","Ausgleichswellen"],"r11c0":["Two","Zwei"],"r11c1":["Two","Zwei"],"r11c2":["None","Keine"],"r11c3":["None","Keine"],"fc8":["Values taken from the data panel of each 3D model, where their source is given. Versions described: 320d, 320i, 530d and 340i.","Werte aus dem Datenblatt jedes 3D-Modells, wo ihre Quelle angegeben ist. Beschriebene Versionen: 320d, 320i, 530d und 340i."],"m9":["3D models","3D-Modelle"],"h29":["Compare in 3D","In 3D vergleichen"],"b47h":["B47D20, diesel","B47D20, Diesel"],"b47p":["Look for: the piston bowl, the common rail, the high-pressure pump on the chain.","Sehenswert: die Kolbenmulde, das Common Rail, die Hochdruckpumpe an der Kette."],"b47a":["Open the B47 model","B47-Modell öffnen"],"b48h":["B48B20, petrol","B48B20, Benziner"],"b48p":["Look for: the spark plugs, Valvetronic, the two-channel manifold.","Sehenswert: die Zündkerzen, die Valvetronic, der zweiflutige Krümmer."],"b48a":["Open the B48 model","B48-Modell öffnen"],"b57h":["B57D30, diesel","B57D30, Diesel"],"b57p":["The six-cylinder diesel: same cylinder as the B47, without balance shafts.","Der Sechszylinder-Diesel: gleicher Zylinder wie beim B47, ohne Ausgleichswellen."],"b57a":["Open the B57 model","B57-Modell öffnen"],"b58h":["B58B30, petrol","B58B30, Benziner"],"b58p":["The six-cylinder petrol: same cylinder as the B48, with a charge air cooler inside the manifold.","Der Sechszylinder-Benziner: gleicher Zylinder wie beim B48, mit Ladeluftkühler im Saugrohr."],"b58a":["Open the B58 model","B58-Modell öffnen"],"ft1":["The figures come from the data panel of each 3D model. The diagrams on this page are schematic, not engineering drawings.","Die Zahlen stammen aus dem Datenblatt jedes 3D-Modells. Die Schemata dieser Seite sind Prinzipskizzen, keine Konstruktionszeichnungen."],"ft2":["Unofficial site, not affiliated with BMW AG. Brand and model names are used only to identify the engines and the car described.","Inoffizielle Seite ohne Verbindung zur BMW AG. Marken- und Modellnamen dienen nur dazu, die beschriebenen Motoren und das Fahrzeug zu bezeichnen."]};
+  const LANGS = ['fr', 'en', 'de'];
+  const UI = {
+    fr: { loc: 'fr-FR', air: 'air', title: 'Diesel et essence, côte à côte', play: 'Lecture', pause: 'Pause', rpm: 'tr/min', tq: 'Couple (Nm)', pw: 'Puissance (kW)', d: 'diesel', e: 'essence',
+      aria: ['Langue', 'Chapitres', "Angle du vilebrequin sur un cycle", "Coupe animée d'un cylindre diesel", "Coupe animée d'un cylindre à essence", 'Couple et puissance en fonction du régime, diesel et essence'],
+      D: [['Admission', "Le piston descend et aspire de l'air seul, sans carburant."], ['Compression', "L'air est tassé 16,5 fois. Il devient assez chaud pour enflammer du gazole."], ['Combustion et détente', "Le gazole est injecté au point mort haut et s'enflamme seul. Pas d'étincelle."], ['Échappement', 'Le piston chasse les gaz brûlés.']],
+      E: [['Admission', "Le piston descend, aspire de l'air, et l'injecteur y pulvérise l'essence."], ['Compression', "Le mélange est tassé 11 fois seulement, pour qu'il ne s'enflamme pas seul."], ['Combustion et détente', "La bougie donne l'étincelle un peu avant le point mort haut. La flamme traverse la chambre."], ['Échappement', 'Le piston chasse les gaz brûlés.']] },
+    en: { loc: 'en-GB', air: 'air', title: 'Diesel and petrol, side by side', play: 'Play', pause: 'Pause', rpm: 'rpm', tq: 'Torque (Nm)', pw: 'Power (kW)', d: 'diesel', e: 'petrol',
+      aria: ['Language', 'Chapters', 'Crankshaft angle over one cycle', 'Animated cross-section of a diesel cylinder', 'Animated cross-section of a petrol cylinder', 'Torque and power against engine speed, diesel and petrol'],
+      D: [['Intake', 'The piston moves down and draws in air only, with no fuel.'], ['Compression', 'The air is squeezed 16.5 times. It becomes hot enough to ignite diesel fuel.'], ['Combustion and expansion', 'The fuel is injected at top dead centre and ignites by itself. No spark.'], ['Exhaust', 'The piston pushes the burnt gases out.']],
+      E: [['Intake', 'The piston moves down, draws in air, and the injector sprays petrol into it.'], ['Compression', 'The mixture is squeezed only 11 times, so that it does not ignite by itself.'], ['Combustion and expansion', 'The plug fires its spark a little before top dead centre. The flame travels across the chamber.'], ['Exhaust', 'The piston pushes the burnt gases out.']] },
+    de: { loc: 'de-DE', air: 'Luft', title: 'Diesel und Benziner, Seite an Seite', play: 'Start', pause: 'Pause', rpm: 'U/min', tq: 'Drehmoment (Nm)', pw: 'Leistung (kW)', d: 'Diesel', e: 'Benziner',
+      aria: ['Sprache', 'Kapitel', 'Kurbelwinkel über einen Zyklus', 'Animierter Schnitt durch einen Dieselzylinder', 'Animierter Schnitt durch einen Benzinzylinder', 'Drehmoment und Leistung über der Drehzahl, Diesel und Benziner'],
+      D: [['Ansaugen', 'Der Kolben geht nach unten und saugt nur Luft an, ohne Kraftstoff.'], ['Verdichten', 'Die Luft wird 16,5-fach verdichtet. Sie wird heiß genug, um Dieselkraftstoff zu entzünden.'], ['Verbrennen und Arbeiten', 'Der Kraftstoff wird am oberen Totpunkt eingespritzt und entzündet sich von selbst. Kein Funke.'], ['Ausstoßen', 'Der Kolben schiebt die verbrannten Gase hinaus.']],
+      E: [['Ansaugen', 'Der Kolben geht nach unten, saugt Luft an, und der Injektor spritzt Benzin hinein.'], ['Verdichten', 'Das Gemisch wird nur 11-fach verdichtet, damit es sich nicht selbst entzündet.'], ['Verbrennen und Arbeiten', 'Die Kerze zündet kurz vor dem oberen Totpunkt. Die Flamme durchläuft den Brennraum.'], ['Ausstoßen', 'Der Kolben schiebt die verbrannten Gase hinaus.']] }
+  };
+  const U = () => UI[lang];
+  const nodes = [].map.call(document.querySelectorAll('[data-k]'), el => ({ el: el, fr: el.innerHTML, k: el.getAttribute('data-k') }));
+  const ariaEls = [document.querySelector('.lang'), $('nav'), $('ang'), $('svD'), $('svE'), $('chart')];
+  const langBtns = [].slice.call(document.querySelectorAll('.lang button'));
+  function translate() {
+    const i = LANGS.indexOf(lang) - 1;
+    nodes.forEach(n => { const tr = i < 0 ? null : (I18N[n.k] || [])[i]; n.el.innerHTML = tr == null ? n.fr : tr; });
+    ariaEls.forEach((el, k) => el.setAttribute('aria-label', U().aria[k]));
+    document.documentElement.lang = lang; document.title = U().title;
+    langBtns.forEach(b => b.setAttribute('aria-pressed', b.dataset.lang === lang));
+  }
+  const fmt = (v, d) => v.toLocaleString(U().loc, { minimumFractionDigits: d, maximumFractionDigits: d });
+
+  // ── Deux coupes animées : un cycle de 720°, 0° = début de l'admission. Seuls changent le volume mort, la forme du piston, l'instant d'injection et l'allumage ──
+  const RC = 60, LC = 150, HEAD = 70, CHP = 34, STROKE = 2 * RC;
+  const ENG = { D: { eps: 16.5, svg: 'svD' }, E: { eps: 11, svg: 'svE' } };
+  const lerp = (keys, a) => { for (let i = 1; i < keys.length; i++) if (a <= keys[i][0]) { const A = keys[i - 1], B = keys[i], f = (a - A[0]) / (B[0] - A[0]); return ['rgb(' + A[1].map((v, k) => Math.round(v + (B[1][k] - v) * f)).join(',') + ')', A[2] + (B[2] - A[2]) * f]; } return ['rgb(120,175,225)', .3]; };
+  // teinte des gaz selon l'angle, interpolée pour éviter tout éclair brusque : air bleu, mélange bleu-vert, flamme orange (diesel) ou bleu vif (essence), gaz brûlés gris
+  const GAS = {
+    D: [[0, [120, 175, 225], .3], [180, [120, 175, 225], .42], [350, [70, 120, 200], .85], [362, [70, 120, 200], .85], [384, [240, 140, 50], .95], [460, [225, 165, 80], .7], [540, [150, 150, 150], .5], [700, [150, 150, 150], .3], [720, [120, 175, 225], .3]],
+    E: [[0, [120, 175, 225], .3], [60, [120, 195, 205], .36], [180, [115, 195, 195], .45], [344, [80, 160, 190], .8], [352, [80, 160, 190], .8], [378, [70, 110, 245], .95], [460, [140, 150, 230], .7], [540, [150, 150, 150], .5], [700, [150, 150, 150], .3], [720, [120, 175, 225], .3]]
+  };
+  function build(key) {
+    const e = ENG[key], d = key === 'D'; e.c = STROKE / (e.eps - 1); e.cy = HEAD + e.c + CHP + RC + LC;      // volume mort traduit en hauteur ; axe du vilebrequin placé en conséquence
+    const crown = d ? '<path d="M96 0 Q102 17 120 9 Q138 17 144 0 Z" fill="var(--bg)" stroke="currentColor" stroke-width="1.2"/>' : '<path d="M78 0 Q120 6 162 0 Z" fill="var(--bg)" stroke="currentColor" stroke-width="1.2"/>';
+    $(e.svg).innerHTML =
+      '<rect id="gas' + key + '" x="56" y="' + HEAD + '" width="128" height="0"/>' +
+      '<path d="M56 ' + (HEAD - 4) + ' V318 M184 ' + (HEAD - 4) + ' V318" fill="none" stroke="currentColor" stroke-width="5"/>' +
+      '<path id="pA' + key + '" class="air" d="M14 40 H60 Q78 40 78 58" fill="none" stroke-width="9" stroke-linecap="round"/><path id="pE' + key + '" class="exh" d="M226 40 H180 Q162 40 162 58" fill="none" stroke-width="9" stroke-linecap="round"/>' +
+      '<rect class="metal" x="40" y="50" width="160" height="20" rx="3"/>' +
+      '<g id="vA' + key + '"><path d="M78 30 V' + (HEAD + 1) + '" stroke="currentColor" stroke-width="3"/><path class="steel" d="M62 ' + (HEAD + 1) + ' H94 L84 ' + (HEAD - 6) + ' H72 Z"/></g>' +
+      '<g id="vE' + key + '"><path d="M162 30 V' + (HEAD + 1) + '" stroke="currentColor" stroke-width="3"/><path class="steel" d="M146 ' + (HEAD + 1) + ' H178 L168 ' + (HEAD - 6) + ' H156 Z"/></g>' +
+      (d ? '<path class="steel" d="M115 22 H125 V62 L120 ' + (HEAD + 2) + ' L115 62 Z"/>' : '<path class="steel" d="M105 22 H115 V62 L110 ' + (HEAD + 2) + ' L105 62 Z"/><path d="M134 20 V' + (HEAD + 3) + '" stroke="currentColor" stroke-width="5"/><path d="M134 ' + (HEAD + 3) + ' v4 h-5" fill="none" stroke="currentColor" stroke-width="1.5"/>') +
+      '<path id="sp' + key + '" class="m-fuel" d="' + (d ? 'M120 ' + (HEAD + 2) + ' L96 ' + (HEAD + 22) + ' L144 ' + (HEAD + 22) + ' Z' : 'M110 ' + (HEAD + 2) + ' L82 ' + (HEAD + 58) + ' L150 ' + (HEAD + 58) + ' Z') + '" opacity="0"/>' +
+      (d ? '' : '<path id="spk" d="M129 ' + (HEAD + 9) + ' l-7 -3 l5 6 l-8 1 l8 3 l-3 7 l6 -5 l5 6 l-1 -8 l7 -2 l-7 -3 l2 -7 Z" fill="#fff" stroke="var(--accent)" stroke-width="1.2" opacity="0"/>') +
+      '<line id="rod' + key + '" x1="120" x2="120" stroke="currentColor" stroke-width="11" stroke-linecap="round" opacity=".75"/>' +
+      '<g id="crk' + key + '"><circle class="steel" r="17"/><path class="steel" d="M-13 0 L-11 -' + RC + ' A11 11 0 0 1 11 -' + RC + ' L13 0 Z"/><path class="steel" d="M-30 6 A31 31 0 0 0 30 6 Z"/></g>' +
+      '<circle id="big' + key + '" class="steel" r="13"/>' +
+      '<g id="pis' + key + '"><rect class="metal" x="57" y="0" width="126" height="56" rx="4" fill-opacity="1"/>' + crown + '<path d="M57 9 H183 M57 15 H183 M57 22 H183" stroke="currentColor" stroke-width="1"/><circle class="steel" cx="120" cy="' + CHP + '" r="9"/></g>' +
+      '<text id="air' + key + '" x="14" y="26"></text>';
+  }
+  const liftV = (a, a0, a1) => a > a0 && a < a1 ? 12 * Math.pow(Math.sin(Math.PI * (a - a0) / (a1 - a0)), 2) : 0;
+  const bump = (a, a0, a1) => a > a0 && a < a1 ? Math.sin(Math.PI * (a - a0) / (a1 - a0)) : 0;
+  let shown = -1;
+  function drawCyl(key) {
+    const e = ENG[key], th = ang * Math.PI / 180, s = RC * Math.sin(th), pin = e.cy - RC * Math.cos(th) - Math.sqrt(LC * LC - s * s), top = pin - CHP, px = 120 + s, pc = e.cy - RC * Math.cos(th), g = lerp(GAS[key], ang);
+    $('pis' + key).setAttribute('transform', 'translate(0 ' + top.toFixed(2) + ')');
+    $('gas' + key).setAttribute('height', Math.max(0, top - HEAD + 10).toFixed(2)); $('gas' + key).setAttribute('fill', g[0]); $('gas' + key).setAttribute('fill-opacity', g[1].toFixed(2));
+    $('rod' + key).setAttribute('y1', pin.toFixed(2)); $('rod' + key).setAttribute('x2', px.toFixed(2)); $('rod' + key).setAttribute('y2', pc.toFixed(2));
+    $('big' + key).setAttribute('cx', px.toFixed(2)); $('big' + key).setAttribute('cy', pc.toFixed(2));
+    $('crk' + key).setAttribute('transform', 'translate(120 ' + e.cy.toFixed(2) + ') rotate(' + ang.toFixed(1) + ')');
+    const la = liftV(ang < 350 ? ang + 720 : ang, 706, 920), le = liftV(ang < 20 ? ang + 720 : ang, 520, 734);
+    $('vA' + key).setAttribute('transform', 'translate(0 ' + la.toFixed(2) + ')'); $('vE' + key).setAttribute('transform', 'translate(0 ' + le.toFixed(2) + ')');
+    $('pA' + key).setAttribute('stroke-opacity', (.25 + .6 * la / 12).toFixed(2)); $('pE' + key).setAttribute('stroke-opacity', (.25 + .6 * le / 12).toFixed(2));
+    $('sp' + key).setAttribute('opacity', (key === 'D' ? bump(ang, 350, 378) : .8 * bump(ang, 40, 130)).toFixed(2));      // diesel : au point mort haut ; essence : pendant l'admission
+    if (key === 'E') $('spk').setAttribute('opacity', bump(ang, 344, 364).toFixed(2));
+  }
+  function captions() {
+    const k = Math.min(3, Math.floor(ang / 180)); if (k === shown) return; shown = k;
+    ['D', 'E'].forEach(key => { $('st' + key).textContent = U()[key][k][0]; $('tx' + key).textContent = U()[key][k][1]; });
+  }
+  function draw() { drawCyl('D'); drawCyl('E'); captions(); $('angv').textContent = Math.round(ang) + '°'; }
+
+  // ── Volumes : cylindrée unitaire et volume restant au point mort haut ──
+  function volumes() {
+    [['D', 8.4, 9.0, 16.5], ['E', 8.2, 9.46, 11]].forEach(q => { const vu = Math.PI / 4 * q[1] * q[1] * q[2]; $('vu' + q[0]).textContent = fmt(vu, 1) + ' cm³'; $('vc' + q[0]).textContent = fmt(vu / (q[3] - 1), 1) + ' cm³'; });
+  }
+
+  // ── Couple et puissance : points publiés reliés en ligne droite ; hors de ces points, allure supposée en pointillés ──
+  // [régime, couple] ; known = partie publiée, pre et post = raccords supposés
+  const SETS = {
+    4: { tmax: 450, pmax: 160, D: { name: 'B47', pre: [[1000, 230], [1750, 400]], known: [[1750, 400], [2500, 400], [4000, 334]], post: [[4000, 334], [4600, 250]] },
+                               E: { name: 'B48', pre: [[1000, 190], [1350, 270]], known: [[1350, 270], [4600, 270], [5000, 258], [5500, 234], [6000, 215], [6500, 198]], post: [] } },
+    6: { tmax: 700, pmax: 260, D: { name: 'B57', pre: [[1000, 380], [2000, 620]], known: [[2000, 620], [2500, 620], [4000, 466]], post: [[4000, 466], [4600, 350]] },
+                               E: { name: 'B58', pre: [[1000, 320], [1380, 450]], known: [[1380, 450], [5000, 450], [5500, 417], [6000, 382], [6500, 353]], post: [] } }
+  };
+  function chart() {
+    const S = SETS[six ? 6 : 4], X0 = 56, X1 = 700, n0 = 1000, n1 = 7000, x = n => X0 + (n - n0) / (n1 - n0) * (X1 - X0);
+    const dense = pts => { const o = []; for (let i = 1; i < pts.length; i++) for (let k = 0; k <= 12; k++) o.push([pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * k / 12, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * k / 12]); return o; };
+    let h = '';
+    [[0, S.tmax, U().tq, p => p[1], 24, 220], [1, S.pmax, U().pw, p => p[1] * p[0] / 9549, 284, 480]].forEach(pan => {
+      const yt = pan[4], yb = pan[5], y = v => yb - v / pan[1] * (yb - yt - 18), step = pan[1] > 300 ? 100 : 50;
+      h += '<text class="ttl" x="' + X0 + '" y="' + (yt - 6) + '">' + pan[2] + '</text><g class="grid">';
+      for (let v = 0; v <= pan[1]; v += step) h += '<line x1="' + X0 + '" x2="' + X1 + '" y1="' + y(v).toFixed(1) + '" y2="' + y(v).toFixed(1) + '"/>';
+      h += '</g>';
+      for (let v = 0; v <= pan[1]; v += step * (pan[1] / step > 6 ? 2 : 1)) h += '<text class="ax" x="' + (X0 - 8) + '" y="' + (y(v) + 4).toFixed(1) + '" text-anchor="end">' + v + '</text>';
+      for (let n = n0; n <= n1; n += 1000) h += '<text class="ax" x="' + x(n).toFixed(1) + '" y="' + (yb + 17) + '" text-anchor="middle">' + fmt(n, 0) + '</text>';
+      ['D', 'E'].forEach(key => {
+        const c = S[key], path = pts => dense(pts).map((p, i) => (i ? 'L' : 'M') + x(p[0]).toFixed(1) + ' ' + y(pan[3](p)).toFixed(1)).join('');
+        [c.pre, c.post].forEach(g => { if (g.length) h += '<path class="guess l' + key + '" d="' + path(g) + '"/>'; });
+        h += '<path class="curve l' + key + '" d="' + path(c.known) + '"/>';
+        const peak = c.known.reduce((m, p) => pan[3](p) > pan[3](m) + .5 ? p : m, c.known[0]), endp = c.known[c.known.length - 1];
+        h += '<circle class="f' + key + '" cx="' + x(endp[0]).toFixed(1) + '" cy="' + y(pan[3](endp)).toFixed(1) + '" r="4"/>';
+        h += '<text class="f' + key + '" font-weight="600" x="' + (x(peak[0]) + (key === 'D' ? 4 : 30)).toFixed(1) + '" y="' + (y(pan[3](peak)) - 9).toFixed(1) + '">' + c.name + ' · ' + U()[key.toLowerCase()] + ' · ' + fmt(Math.round(pan[3](peak)), 0) + (pan[0] ? ' kW' : ' Nm') + '</text>';
+      });
+    });
+    h += '<text class="ax" x="' + X1 + '" y="512" text-anchor="end">' + U().rpm + '</text>';
+    $('chart').innerHTML = h;
+  }
+  [['b4', false], ['b6', true]].forEach(q => $(q[0]).addEventListener('click', () => { six = q[1]; $('b4').setAttribute('aria-pressed', !six); $('b6').setAttribute('aria-pressed', six); chart(); }));
+
+  function setPlay(p) { playing = p; $('play').setAttribute('aria-pressed', p); $('play').textContent = p ? U().pause : U().play; if (p) { last = 0; requestAnimationFrame(tick); } }
+  function tick(t) {
+    if (!playing) return;
+    if (last) ang = (ang + Math.min(60, t - last) * .08) % 720;      // un cycle complet en 9 secondes
+    last = t; $('ang').value = Math.round(ang); draw(); requestAnimationFrame(tick);
+  }
+  $('play').addEventListener('click', () => setPlay(!playing));
+  $('ang').addEventListener('input', e => { if (playing) setPlay(false); ang = Math.min(719.9, +e.target.value); draw(); });
+
+  // tout ce qui dépend de la langue est refait ici : textes fixes, schémas générés, nombres
+  function setLang(l, save) {
+    lang = l; translate();
+    if (save) try { localStorage.setItem('moteur-langue', l); } catch (e) { /* stockage indisponible : le choix vaut pour cette visite */ }
+    document.querySelectorAll('a[data-model]').forEach(a => { a.href = a.getAttribute('href').split('?')[0] + (l === 'fr' ? '' : '?lang=' + l); });
+    if (save) try { history.replaceState(null, '', location.pathname + (l === 'fr' ? '' : '?lang=' + l) + location.hash); } catch (e) { /* adresse inchangée */ }
+    shown = -1; volumes(); chart(); ['D', 'E'].forEach(k => { $('air' + k).textContent = U().air; }); $('play').textContent = playing ? U().pause : U().play; draw();
+  }
+  build('D'); build('E');
+  langBtns.forEach(b => b.addEventListener('click', () => setLang(b.dataset.lang, true)));
+  let first = (location.search.match(/[?&]lang=(fr|en|de)\b/) || [])[1];
+  if (!first) try { first = localStorage.getItem('moteur-langue'); } catch (e) { /* idem */ }
+  if (LANGS.indexOf(first) < 0) first = (navigator.languages || [navigator.language || 'fr']).map(x => String(x).slice(0, 2).toLowerCase()).filter(x => LANGS.indexOf(x) >= 0)[0] || 'en';
+  setLang(first, false); setPlay(playing);
+})();
+</script>
+</body>
+</html>
